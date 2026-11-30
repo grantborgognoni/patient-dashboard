@@ -1,0 +1,5 @@
+dist
+src/routeTree.gen.ts
+src/api/schema.ts
+package-lock.json
+src/components/ui
