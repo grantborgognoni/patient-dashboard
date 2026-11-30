@@ -33,8 +33,8 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    # Migrations run once at deploy time, so a plain synchronous connection is
-    # enough. The psycopg driver serves both this and the async app engine.
+    # A migration is a short, one-at-a-time job, so a plain synchronous connection
+    # is enough. The psycopg driver serves both this and the async app engine.
     engine = create_engine(_database_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)

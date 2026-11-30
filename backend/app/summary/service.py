@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from functools import lru_cache
 from typing import Annotated
 
@@ -8,8 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.notes import repository as notes_repository
-from app.patients.models import Patient
-from app.patients.schemas import calculate_age
+from app.patients.models import Patient, calculate_age
 from app.summary.llm import LlmNarrativeWriter, NarrativeUnavailableError
 from app.summary.narrative import (
     NarrativeContext,
@@ -34,7 +33,10 @@ LlmWriterDep = Annotated[NarrativeWriter | None, Depends(get_llm_writer)]
 
 
 async def build_summary(
-    session: AsyncSession, patient: Patient, llm_writer: NarrativeWriter | None
+    session: AsyncSession,
+    patient: Patient,
+    llm_writer: NarrativeWriter | None,
+    time_zone: tzinfo = UTC,
 ) -> PatientSummary:
     notes = await notes_repository.list_notes(session, patient.id)
     context = NarrativeContext(
@@ -42,9 +44,17 @@ async def build_summary(
         conditions=patient.conditions,
         allergies=patient.allergies,
         notes=[
-            NoteExcerpt(timestamp=note.timestamp, content=note.content) for note in reversed(notes)
+            # Dates in the narrative use the reader's time zone, so they match the
+            # note list the reader sees next to it.
+            NoteExcerpt(timestamp=note.timestamp.astimezone(time_zone), content=note.content)
+            for note in reversed(notes)
         ],
     )
+
+    overview = build_overview(patient, len(notes))
+    # Everything from the database is loaded. Release the connection now, so a
+    # slow model call does not hold one from the pool for its whole duration.
+    await session.close()
 
     narrative: str | None = None
     source = NarrativeSource.TEMPLATE
@@ -69,7 +79,8 @@ async def build_summary(
         allergies=patient.allergies,
         last_visit=patient.last_visit,
         note_count=len(notes),
-        overview=build_overview(patient, len(notes)),
+        summary=f"{overview} {narrative}",
+        overview=overview,
         narrative=narrative,
         narrative_source=source,
         generated_at=datetime.now(UTC),

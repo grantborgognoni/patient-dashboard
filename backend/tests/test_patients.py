@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.patients.schemas import calculate_age
+from app.patients.models import calculate_age
 from tests.conftest import patient_payload
 
 
@@ -57,14 +57,14 @@ class TestCreate:
         ("overrides", "field"),
         [
             ({"first_name": "  "}, "first_name"),
-            ({"date_of_birth": (date.today() + timedelta(days=1)).isoformat()}, "date_of_birth"),
+            ({"date_of_birth": (date.today() + timedelta(days=2)).isoformat()}, "date_of_birth"),
             ({"date_of_birth": "1850-01-01"}, "date_of_birth"),
             ({"date_of_birth": "not-a-date"}, "date_of_birth"),
             ({"email": "not-an-email"}, "email"),
             ({"phone": "call me"}, "phone"),
             ({"blood_type": "C+"}, "blood_type"),
             ({"status": "unknown"}, "status"),
-            ({"last_visit": (date.today() + timedelta(days=1)).isoformat()}, "last_visit"),
+            ({"last_visit": (date.today() + timedelta(days=2)).isoformat()}, "last_visit"),
             ({"allergies": ["x" * 101]}, "allergies"),
             ({"nickname": "Mari"}, "nickname"),
         ],
@@ -87,6 +87,25 @@ class TestCreate:
 
         assert response.status_code == 422
         assert "before the date of birth" in response.json()["details"][0]["message"]
+
+    def test_today_is_accepted_east_of_utc(self, client: TestClient) -> None:
+        # In a time zone ahead of UTC, "today" is one day past the server's date.
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        response = client.post("/patients", json=patient_payload(last_visit=tomorrow))
+
+        assert response.status_code == 201
+
+    def test_rejects_a_null_character(self, client: TestClient, make_patient: Any) -> None:
+        make_patient()
+
+        created = client.post("/patients", json=patient_payload(first_name="Mar\x00ia"))
+        searched = client.get("/patients", params={"q": "\x00"})
+
+        assert created.status_code == 422
+        assert created.json()["details"][0]["field"] == "first_name"
+        assert searched.status_code == 422
+        assert searched.json()["details"][0]["field"] == "q"
 
     def test_reports_every_invalid_field_at_once(self, client: TestClient) -> None:
         response = client.post("/patients", json={"email": "nope"})
@@ -112,11 +131,17 @@ class TestRead:
         assert body["code"] == "PATIENT_NOT_FOUND"
         assert body["request_id"] == response.headers["X-Request-ID"]
 
-    def test_malformed_id_is_422(self, client: TestClient) -> None:
-        response = client.get("/patients/42")
+    @pytest.mark.parametrize("patient_id", ["42", "not-an-id", "999999999"])
+    def test_malformed_id_is_404(self, client: TestClient, patient_id: str) -> None:
+        response = client.get(f"/patients/{patient_id}")
 
-        assert response.status_code == 422
-        assert response.json()["details"][0]["field"] == "patient_id"
+        assert response.status_code == 404
+        assert response.json()["code"] == "PATIENT_NOT_FOUND"
+
+    def test_includes_the_full_name(self, client: TestClient, make_patient: Any) -> None:
+        patient = make_patient(first_name="Maria", last_name="Alvarez")
+
+        assert client.get(f"/patients/{patient['id']}").json()["name"] == "Maria Alvarez"
 
 
 class TestList:
@@ -154,7 +179,8 @@ class TestList:
         item = client.get("/patients").json()["items"][0]
 
         assert set(item) == {
-            "id", "mrn", "first_name", "last_name", "date_of_birth", "status", "last_visit", "age",
+            "id", "mrn", "name", "first_name", "last_name", "date_of_birth", "status",
+            "last_visit", "age",
         }  # fmt: skip
 
     def test_search_matches_name_record_number_and_email(
@@ -277,6 +303,29 @@ class TestUpdate:
         assert response.status_code == 422
         assert response.json()["details"][0]["field"] == "allergies"
         assert client.get(f"/patients/{patient['id']}").json()["allergies"] == ["Penicillin"]
+
+    def test_accepts_the_record_as_get_returned_it(
+        self, client: TestClient, make_patient: Any
+    ) -> None:
+        patient = make_patient()
+        fetched = client.get(f"/patients/{patient['id']}").json()
+
+        # The body carries read-only fields: id, mrn, name, age and both timestamps.
+        response = client.put(f"/patients/{patient['id']}", json={**fetched, "city": "Nashville"})
+
+        assert response.status_code == 200
+        assert response.json()["city"] == "Nashville"
+        assert response.json()["mrn"] == patient["mrn"]
+
+    def test_a_misspelled_field_still_fails(self, client: TestClient, make_patient: Any) -> None:
+        patient = make_patient()
+        payload = patient_payload()
+        payload["allergys"] = payload.pop("allergies")
+
+        response = client.put(f"/patients/{patient['id']}", json=payload)
+
+        assert response.status_code == 422
+        assert response.json()["details"][0]["field"] == "allergies"
 
     def test_unknown_patient_is_404(self, client: TestClient) -> None:
         response = client.put(f"/patients/{uuid.uuid4()}", json=patient_payload())

@@ -6,6 +6,7 @@ import uuid
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.errors import internal_error_response
 from app.core.request_context import set_request_id
 
 logger = logging.getLogger("app.request")
@@ -17,6 +18,8 @@ _SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 class RequestLoggingMiddleware:
     """Log one structured line per request and attach a request ID.
+
+    It also turns any unexpected exception into the API's 500 response.
 
     The line has the method, path, matched route, status and duration. It leaves
     out the query string and the bodies on purpose: a search for a patient puts
@@ -39,16 +42,26 @@ class RequestLoggingMiddleware:
 
         started = time.perf_counter()
         status_code = 500
+        response_started = False
 
         async def send_with_request_id(message: Message) -> None:
-            nonlocal status_code
+            nonlocal status_code, response_started
             if message["type"] == "http.response.start":
+                response_started = True
                 status_code = message["status"]
                 MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_request_id)
+        except Exception:
+            # An unexpected error is handled here, not in a FastAPI exception
+            # handler. Starlette runs those outside this middleware, so the 500
+            # would miss the request ID header and be logged a second time.
+            logger.exception("Unhandled exception")
+            if response_started:
+                raise
+            await internal_error_response()(scope, receive, send_with_request_id)
         finally:
             route = scope.get("route")
             duration_ms = round((time.perf_counter() - started) * 1000, 1)

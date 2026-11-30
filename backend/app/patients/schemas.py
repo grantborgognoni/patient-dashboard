@@ -1,6 +1,6 @@
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Self
 
@@ -18,17 +18,21 @@ from pydantic import (
 )
 
 from app.core.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from app.patients.models import BloodType, PatientStatus
+from app.core.schemas import RequestModel
+from app.patients.models import BloodType, PatientStatus, calculate_age
 
 EARLIEST_BIRTH_DATE = date(1900, 1, 1)
 MAX_TAGS = 50
 MAX_TAG_LENGTH = 100
 
 
-def calculate_age(date_of_birth: date, today: date | None = None) -> int:
-    today = today or date.today()
-    had_birthday = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day)
-    return today.year - date_of_birth.year - (0 if had_birthday else 1)
+def _latest_allowed_date() -> date:
+    """The latest date that is not "in the future" for any user.
+
+    The server's clock is UTC. A person east of UTC is already on tomorrow's
+    date, so today's date in their time zone must still pass.
+    """
+    return date.today() + timedelta(days=1)
 
 
 def _blank_to_none(value: object) -> object:
@@ -91,14 +95,18 @@ OptionalBloodType = Annotated[BloodType | None, _BlankToNone]
 OptionalDate = Annotated[date | None, _BlankToNone]
 
 
-class PatientUpdate(BaseModel):
+class PatientUpdate(RequestModel):
     """The body of `PUT /patients/{id}`.
 
     PUT replaces the whole record, so every field is required and has no default.
     A client that omits `allergies` gets a 422. It does not silently erase them.
+
+    Unknown fields are ignored here, so a client can send back the record it got
+    from GET, read-only fields included. Because every field is required, a
+    misspelled name still fails as a missing field.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
 
     first_name: Name
     last_name: Name
@@ -121,7 +129,7 @@ class PatientUpdate(BaseModel):
     @field_validator("date_of_birth")
     @classmethod
     def _date_of_birth_is_plausible(cls, value: date) -> date:
-        if value > date.today():
+        if value > _latest_allowed_date():
             raise ValueError("Date of birth can't be in the future.")
         if value < EARLIEST_BIRTH_DATE:
             raise ValueError(f"Date of birth must be {EARLIEST_BIRTH_DATE.year} or later.")
@@ -130,7 +138,7 @@ class PatientUpdate(BaseModel):
     @field_validator("last_visit")
     @classmethod
     def _last_visit_is_not_in_the_future(cls, value: date | None) -> date | None:
-        if value and value > date.today():
+        if value and value > _latest_allowed_date():
             raise ValueError("Last visit can't be in the future.")
         return value
 
@@ -142,7 +150,13 @@ class PatientUpdate(BaseModel):
 
 
 class PatientCreate(PatientUpdate):
-    """The body of `POST /patients`. Only the name and date of birth are required."""
+    """The body of `POST /patients`. Only the name and date of birth are required.
+
+    Unknown fields are rejected. Most fields are optional here, so a misspelled
+    `allergys` would otherwise create a patient with no allergies on record.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     email: OptionalEmail = None
     phone: OptionalPhone = None
@@ -171,6 +185,11 @@ class PatientListItem(BaseModel):
     date_of_birth: date
     status: PatientStatus
     last_visit: date | None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def name(self) -> str:
+        return f"{self.first_name} {self.last_name}"
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -209,8 +228,12 @@ class SortOrder(StrEnum):
     DESC = "desc"
 
 
-class PatientListParams(BaseModel):
-    """Query parameters for `GET /patients`. An unknown parameter is a 422."""
+class PatientListParams(RequestModel):
+    """Query parameters for `GET /patients`.
+
+    An unknown parameter is a 422. Ignoring a misspelled filter would return
+    every patient and look like a successful, filtered answer.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

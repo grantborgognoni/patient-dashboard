@@ -19,7 +19,6 @@ TEST_DATABASE_URL = os.environ.get(
 )
 # Must be set before the app is imported, because the engine is built at import.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ["ENVIRONMENT"] = "test"
 os.environ["ANTHROPIC_API_KEY"] = ""
 
 from alembic.config import Config  # noqa: E402

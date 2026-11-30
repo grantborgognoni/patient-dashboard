@@ -3,7 +3,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
+from app.core.db import SessionDep
 from app.main import app
 
 
@@ -75,21 +77,52 @@ def test_malformed_json_is_a_validation_error(client: TestClient) -> None:
     assert response.json()["code"] == "VALIDATION_ERROR"
 
 
-def test_an_unexpected_error_is_a_500_that_leaks_nothing(client: TestClient) -> None:
+def test_an_unexpected_error_is_a_500_that_leaks_nothing(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
     @app.get("/_boom")
     async def boom() -> None:
-        raise RuntimeError("patient Maria Alvarez SSN 000-00-0000")
+        raise RuntimeError("something broke")
 
     try:
-        response = client.get("/_boom")
+        with caplog.at_level(logging.ERROR):
+            response = client.get("/_boom")
     finally:
         app.router.routes.pop()
 
     assert response.status_code == 500
     body = response.json()
     assert body["code"] == "INTERNAL_ERROR"
-    assert body["request_id"]
-    assert "Maria" not in response.text
+    assert "something broke" not in response.text
+    # The header and the body carry the same ID, and the log has it too.
+    assert response.headers["X-Request-ID"] == body["request_id"]
+    tracebacks = [record for record in caplog.records if record.exc_info]
+    assert len(tracebacks) == 1
+
+
+def test_a_database_error_does_not_log_the_statements_values(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Held in a variable: a traceback prints the failing source line, and the
+    # value must not appear there for the assertion below to mean anything.
+    name = "Maria Alvarez"
+
+    @app.get("/_bad_query")
+    async def bad_query(session: SessionDep) -> None:
+        await session.execute(
+            text("SELECT 1 FROM no_such_table WHERE name = :value"), [{"value": name}]
+        )
+
+    try:
+        with caplog.at_level(logging.ERROR):
+            response = client.get("/_bad_query")
+    finally:
+        app.router.routes.pop()
+
+    assert response.status_code == 500
+    assert name not in response.text
+    assert "no_such_table" in caplog.text
+    assert name not in caplog.text
 
 
 def test_validation_messages_are_written_for_people(client: TestClient) -> None:

@@ -1,11 +1,11 @@
-import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.core.db import SessionDep
-from app.core.errors import ERROR_RESPONSES, ErrorCode, NotFoundError
+from app.core.errors import NOT_FOUND_RESPONSE, ErrorCode, NotFoundError
 from app.core.pagination import Page
+from app.core.schemas import parse_id
 from app.patients import repository
 from app.patients.models import Patient
 from app.patients.schemas import (
@@ -20,8 +20,9 @@ from app.patients.schemas import (
 router = APIRouter(prefix="/patients", tags=["patients"])
 
 
-async def get_patient_or_404(patient_id: uuid.UUID, session: SessionDep) -> Patient:
-    patient = await repository.get_patient(session, patient_id)
+async def get_patient_or_404(patient_id: str, session: SessionDep) -> Patient:
+    parsed_id = parse_id(patient_id)
+    patient = await repository.get_patient(session, parsed_id) if parsed_id else None
     if patient is None:
         raise NotFoundError("Patient not found.", ErrorCode.PATIENT_NOT_FOUND)
     return patient
@@ -30,7 +31,7 @@ async def get_patient_or_404(patient_id: uuid.UUID, session: SessionDep) -> Pati
 PatientDep = Annotated[Patient, Depends(get_patient_or_404)]
 
 
-@router.get("", responses={422: ERROR_RESPONSES[422]})
+@router.get("")
 async def list_patients(
     params: Annotated[PatientListParams, Query()], session: SessionDep
 ) -> Page[PatientListItem]:
@@ -53,7 +54,6 @@ async def get_patient_stats(session: SessionDep) -> PatientStats:
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=PatientRead,
-    responses={422: ERROR_RESPONSES[422]},
 )
 async def create_patient(data: PatientCreate, session: SessionDep, response: Response) -> Patient:
     patient = await repository.create_patient(session, data)
@@ -61,18 +61,18 @@ async def create_patient(data: PatientCreate, session: SessionDep, response: Res
     return patient
 
 
-@router.get("/{patient_id}", response_model=PatientRead, responses=ERROR_RESPONSES)
+@router.get("/{patient_id}", response_model=PatientRead, responses=NOT_FOUND_RESPONSE)
 async def get_patient(patient: PatientDep) -> Patient:
     return patient
 
 
-@router.put("/{patient_id}", response_model=PatientRead, responses=ERROR_RESPONSES)
+@router.put("/{patient_id}", response_model=PatientRead, responses=NOT_FOUND_RESPONSE)
 async def update_patient(patient: PatientDep, data: PatientUpdate, session: SessionDep) -> Patient:
     return await repository.update_patient(session, patient, data)
 
 
 @router.delete(
-    "/{patient_id}", status_code=status.HTTP_204_NO_CONTENT, responses={404: ERROR_RESPONSES[404]}
+    "/{patient_id}", status_code=status.HTTP_204_NO_CONTENT, responses=NOT_FOUND_RESPONSE
 )
 async def delete_patient(patient: PatientDep, session: SessionDep) -> None:
     await repository.delete_patient(session, patient)

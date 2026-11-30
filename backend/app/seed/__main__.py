@@ -33,6 +33,12 @@ from app.seed.data import (
 logger = logging.getLogger("app.seed")
 
 RANDOM_SEED = 20261130
+# Keyed by status, so adding a status can't silently shift the weights.
+STATUS_WEIGHTS = {
+    PatientStatus.ACTIVE: 68,
+    PatientStatus.INACTIVE: 22,
+    PatientStatus.CRITICAL: 10,
+}
 
 
 def _birth_date(rng: random.Random, today: date) -> date:
@@ -52,7 +58,9 @@ def _last_visit(rng: random.Random, status: PatientStatus, today: date) -> date 
 
 def _note_time(rng: random.Random, day: date) -> datetime:
     # 14:00 to 21:45 UTC is the working day across United States time zones.
-    return datetime.combine(day, time(rng.randint(14, 21), rng.choice([0, 15, 30, 45])), UTC)
+    moment = datetime.combine(day, time(rng.randint(14, 21), rng.choice([0, 15, 30, 45])), UTC)
+    # A note dated today must not land later than the moment the seed runs.
+    return min(moment, datetime.now(UTC))
 
 
 def _build_notes(
@@ -100,7 +108,7 @@ def build_patients(count: int, today: date | None = None) -> list[Patient]:
 
         birth_date = _birth_date(rng, today)
         age = (today - birth_date).days // 365
-        status = rng.choices(list(PatientStatus), weights=[68, 22, 10])[0]
+        status = rng.choices(list(STATUS_WEIGHTS), weights=list(STATUS_WEIGHTS.values()))[0]
         last_visit = _last_visit(rng, status, today)
         if last_visit and last_visit < birth_date:
             last_visit = birth_date

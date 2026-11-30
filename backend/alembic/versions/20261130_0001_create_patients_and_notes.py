@@ -24,6 +24,8 @@ def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     op.execute("CREATE SEQUENCE patient_mrn_seq START WITH 100001")
 
+    # Check constraint names below are wrapped in op.f(), which marks a name as
+    # final. Without it, the metadata's naming convention adds the prefix twice.
     op.create_table(
         "patients",
         sa.Column(
@@ -77,14 +79,14 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_patients"),
         sa.UniqueConstraint("mrn", name="uq_patients_mrn"),
-        sa.CheckConstraint(f"status IN ({STATUSES})", name="ck_patients_status_valid"),
+        sa.CheckConstraint(f"status IN ({STATUSES})", name=op.f("ck_patients_status_valid")),
         sa.CheckConstraint(
             f"blood_type IS NULL OR blood_type IN ({BLOOD_TYPES})",
-            name="ck_patients_blood_type_valid",
+            name=op.f("ck_patients_blood_type_valid"),
         ),
         sa.CheckConstraint(
             "last_visit IS NULL OR last_visit >= date_of_birth",
-            name="ck_patients_last_visit_after_birth",
+            name=op.f("ck_patients_last_visit_after_birth"),
         ),
     )
     op.execute("ALTER SEQUENCE patient_mrn_seq OWNED BY patients.mrn")
@@ -118,7 +120,7 @@ def upgrade() -> None:
             name="fk_notes_patient_id_patients",
             ondelete="CASCADE",
         ),
-        sa.CheckConstraint("length(btrim(content)) > 0", name="ck_notes_content_not_blank"),
+        sa.CheckConstraint("length(btrim(content)) > 0", name=op.f("ck_notes_content_not_blank")),
     )
     op.create_index(
         "ix_notes_patient_id_timestamp", "notes", ["patient_id", sa.text('"timestamp" DESC')]

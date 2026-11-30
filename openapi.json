@@ -207,7 +207,7 @@
       },
       "PatientCreate": {
         "additionalProperties": false,
-        "description": "The body of `POST /patients`. Only the name and date of birth are required.",
+        "description": "The body of `POST /patients`. Only the name and date of birth are required.\n\nUnknown fields are rejected. Most fields are optional here, so a misspelled\n`allergys` would otherwise create a patient with no allergies on record.",
         "properties": {
           "address_line1": {
             "anyOf": [
@@ -401,6 +401,11 @@
             "title": "Mrn",
             "type": "string"
           },
+          "name": {
+            "readOnly": true,
+            "title": "Name",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/PatientStatus"
           }
@@ -413,6 +418,7 @@
           "date_of_birth",
           "status",
           "last_visit",
+          "name",
           "age"
         ],
         "title": "PatientListItem",
@@ -532,6 +538,11 @@
             "title": "Mrn",
             "type": "string"
           },
+          "name": {
+            "readOnly": true,
+            "title": "Name",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -594,6 +605,7 @@
           "conditions",
           "created_at",
           "updated_at",
+          "name",
           "age"
         ],
         "title": "PatientRead",
@@ -649,7 +661,7 @@
         "type": "string"
       },
       "PatientSummary": {
-        "description": "A summary a person can read, plus the facts it was built from.\n\nCode fills in every field except `narrative` straight from the database. Only\n`narrative` can come from a language model, and `narrative_source` says so.",
+        "description": "A summary a person can read, plus the facts it was built from.\n\n`summary` is the whole text in one string. It is `overview` followed by\n`narrative`, which are also returned separately.\n\nCode writes `overview` and every structured field straight from the database.\nOnly `narrative` can come from a language model, and `narrative_source` says\nwhich writer produced it.",
         "properties": {
           "age": {
             "title": "Age",
@@ -726,6 +738,10 @@
           },
           "status": {
             "$ref": "#/components/schemas/PatientStatus"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
           }
         },
         "required": [
@@ -739,6 +755,7 @@
           "allergies",
           "last_visit",
           "note_count",
+          "summary",
           "overview",
           "narrative",
           "narrative_source",
@@ -748,8 +765,7 @@
         "type": "object"
       },
       "PatientUpdate": {
-        "additionalProperties": false,
-        "description": "The body of `PUT /patients/{id}`.\n\nPUT replaces the whole record, so every field is required and has no default.\nA client that omits `allergies` gets a 422. It does not silently erase them.",
+        "description": "The body of `PUT /patients/{id}`.\n\nPUT replaces the whole record, so every field is required and has no default.\nA client that omits `allergies` gets a 422. It does not silently erase them.\n\nUnknown fields are ignored here, so a client can send back the record it got\nfrom GET, read-only fields included. Because every field is required, a\nmisspelled name still fails as a missing field.",
         "properties": {
           "address_line1": {
             "anyOf": [
@@ -1178,7 +1194,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1222,7 +1237,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1273,7 +1287,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1337,7 +1350,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1392,7 +1404,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1455,7 +1466,6 @@
             "name": "note_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Note Id",
               "type": "string"
             }
@@ -1465,7 +1475,6 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
             }
@@ -1511,9 +1520,27 @@
             "name": "patient_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Patient Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "IANA time zone for dates in the text, such as America/Chicago. Defaults to UTC.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA time zone for dates in the text, such as America/Chicago. Defaults to UTC.",
+              "title": "Tz"
             }
           }
         ],

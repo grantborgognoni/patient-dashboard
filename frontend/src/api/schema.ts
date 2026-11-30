@@ -246,6 +246,9 @@ export interface components {
         /**
          * PatientCreate
          * @description The body of `POST /patients`. Only the name and date of birth are required.
+         *
+         *     Unknown fields are rejected. Most fields are optional here, so a misspelled
+         *     `allergys` would otherwise create a patient with no allergies on record.
          */
         PatientCreate: {
             /** Address Line1 */
@@ -306,6 +309,8 @@ export interface components {
             last_visit: string | null;
             /** Mrn */
             mrn: string;
+            /** Name */
+            readonly name: string;
             status: components["schemas"]["PatientStatus"];
         };
         /** PatientRead */
@@ -348,6 +353,8 @@ export interface components {
             last_visit: string | null;
             /** Mrn */
             mrn: string;
+            /** Name */
+            readonly name: string;
             /** Phone */
             phone: string | null;
             /** Postal Code */
@@ -386,8 +393,12 @@ export interface components {
          * PatientSummary
          * @description A summary a person can read, plus the facts it was built from.
          *
-         *     Code fills in every field except `narrative` straight from the database. Only
-         *     `narrative` can come from a language model, and `narrative_source` says so.
+         *     `summary` is the whole text in one string. It is `overview` followed by
+         *     `narrative`, which are also returned separately.
+         *
+         *     Code writes `overview` and every structured field straight from the database.
+         *     Only `narrative` can come from a language model, and `narrative_source` says
+         *     which writer produced it.
          */
         PatientSummary: {
             /** Age */
@@ -421,6 +432,8 @@ export interface components {
              */
             patient_id: string;
             status: components["schemas"]["PatientStatus"];
+            /** Summary */
+            summary: string;
         };
         /**
          * PatientUpdate
@@ -428,6 +441,10 @@ export interface components {
          *
          *     PUT replaces the whole record, so every field is required and has no default.
          *     A client that omits `allergies` gets a 422. It does not silently erase them.
+         *
+         *     Unknown fields are ignored here, so a client can send back the record it got
+         *     from GET, read-only fields included. Because every field is required, a
+         *     misspelled name still fails as a missing field.
          */
         PatientUpdate: {
             /** Address Line1 */
@@ -899,7 +916,10 @@ export interface operations {
     };
     get_patient_summary: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description IANA time zone for dates in the text, such as America/Chicago. Defaults to UTC. */
+                tz?: string | null;
+            };
             header?: never;
             path: {
                 patient_id: string;

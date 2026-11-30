@@ -8,7 +8,6 @@ Every non-2xx response has the same body, so a client handles errors in one plac
 Clients branch on `code`, which is stable. `error` is for people and can change.
 """
 
-import logging
 from enum import StrEnum
 from http import HTTPStatus
 from typing import Any
@@ -20,8 +19,6 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_context import get_request_id
-
-logger = logging.getLogger("app.errors")
 
 
 class ErrorCode(StrEnum):
@@ -105,6 +102,8 @@ _FRIENDLY_MESSAGES = {
 def _message(error: dict[str, Any]) -> str:
     if str(error["msg"]).startswith("value is not a valid email address"):
         return "Enter a valid email address."
+    if error["type"] == "extra_forbidden" and error["loc"][0] == "query":
+        return "This parameter is not recognized. See /docs for the ones this endpoint accepts."
     template = _FRIENDLY_MESSAGES.get(error["type"])
     if template is None:
         return str(error["msg"]).removeprefix("Value error, ")
@@ -140,20 +139,19 @@ def register_error_handlers(app: FastAPI) -> None:
         }.get(HTTPStatus(exc.status_code), ErrorCode.HTTP_ERROR)
         return _respond(exc.status_code, code, str(exc.detail))
 
-    @app.exception_handler(Exception)
-    async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
-        # The message of an unknown exception can contain patient data or SQL,
-        # so it goes to the log and never to the client.
-        logger.exception("Unhandled exception", exc_info=exc)
-        return _respond(
-            HTTPStatus.INTERNAL_SERVER_ERROR,
-            ErrorCode.INTERNAL_ERROR,
-            "Something went wrong on our side. Try again.",
-        )
+
+def internal_error_response() -> JSONResponse:
+    """The body of every 500. It never includes the exception's message, which
+    can contain patient data or SQL."""
+    return _respond(
+        HTTPStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INTERNAL_ERROR,
+        "Something went wrong on our side. Try again.",
+    )
 
 
-# Reused by routers so the generated OpenAPI spec documents the error body.
-ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
+# For routes that can answer 404, so the OpenAPI spec documents the error body.
+# The 422 response is declared once for the whole app, in `create_app`.
+NOT_FOUND_RESPONSE: dict[int | str, dict[str, object]] = {
     404: {"model": ErrorResponse, "description": "The resource does not exist."},
-    422: {"model": ErrorResponse, "description": "The request has invalid fields."},
 }

@@ -1,10 +1,10 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.patients.schemas import calculate_age
+from app.patients.models import calculate_age
 from app.summary.llm import NarrativeUnavailableError, _build_prompt
 from app.summary.narrative import NarrativeContext, NoteExcerpt, _excerpt
 from app.summary.service import get_llm_writer
@@ -51,10 +51,12 @@ def test_summary_states_the_identifiers_and_clinical_facts(
     assert "Hypertension and Asthma" in body["overview"]
     assert "Allergies: Penicillin." in body["overview"]
     assert body["narrative"] == (
-        "The notes run from Mar 1, 2026 to Sep 1, 2026. "
-        "On Mar 1, 2026: BP 152/94. "
-        "On Sep 1, 2026: BP 128/80 today."
+        "The notes cover Mar 1, 2026 to Sep 1, 2026. "
+        "The first, on Mar 1, 2026: BP 152/94. "
+        "Most recently, on Sep 1, 2026: BP 128/80 today. Continue lisinopril."
     )
+    # `summary` is the whole text in one string, for a client that wants only that.
+    assert body["summary"] == f"{body['overview']} {body['narrative']}"
 
 
 def test_summary_without_notes_or_clinical_data(client: TestClient, make_patient: Any) -> None:
@@ -77,10 +79,39 @@ def test_template_shows_the_latest_notes_and_counts_the_rest(
 
     narrative = client.get(f"/patients/{patient['id']}/summary").json()["narrative"]
 
-    assert "Visit 7." in narrative
-    assert "Visit 3." in narrative
+    # The first note and the four latest are told. The two in between are counted.
+    assert "The first, on Jan 1, 2026: Visit 1." in narrative
+    assert "2 notes that follow are left out here." in narrative
     assert "Visit 2." not in narrative
-    assert narrative.endswith("2 earlier notes are not shown.")
+    assert "Visit 3." not in narrative
+    assert "On Apr 1, 2026: Visit 4." in narrative
+    assert narrative.endswith("Most recently, on Jul 1, 2026: Visit 7.")
+
+
+def test_a_single_note_reads_as_one_sentence(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+    add_note(client, patient["id"], "Annual wellness visit. No concerns.", "2026-03-01")
+
+    narrative = client.get(f"/patients/{patient['id']}/summary").json()["narrative"]
+
+    assert narrative == (
+        "The chart has one note. On Mar 1, 2026: Annual wellness visit. No concerns."
+    )
+
+
+def test_dates_follow_the_readers_time_zone(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+    # 01:30 UTC on March 2 is the evening of March 1 in Chicago.
+    client.post(
+        f"/patients/{patient['id']}/notes",
+        json={"content": "Evening call.", "timestamp": "2026-03-02T01:30:00Z"},
+    )
+    url = f"/patients/{patient['id']}/summary"
+
+    assert "On Mar 2, 2026" in client.get(url).json()["narrative"]
+    assert "On Mar 1, 2026" in client.get(url, params={"tz": "America/Chicago"}).json()["narrative"]
+    # An unknown zone falls back to UTC and is not an error.
+    assert "On Mar 2, 2026" in client.get(url, params={"tz": "Mars/Olympus"}).json()["narrative"]
 
 
 def test_uses_the_language_model_when_one_is_configured(
@@ -99,7 +130,7 @@ def test_uses_the_language_model_when_one_is_configured(
     assert "Maria Alvarez" in body["overview"]
 
 
-def test_the_model_never_receives_identifiers(client: TestClient, make_patient: Any) -> None:
+def test_the_model_receives_no_identifier_fields(client: TestClient, make_patient: Any) -> None:
     patient = make_patient()
     add_note(client, patient["id"], "BP 152/94.", "2026-03-01")
     writer = FakeWriter("ok")
@@ -140,6 +171,15 @@ def test_skips_the_model_when_there_are_no_notes(client: TestClient, make_patien
     assert body["narrative_source"] == "template"
 
 
+def test_overview_uses_an_before_a_vowel_sound(client: TestClient, make_patient: Any) -> None:
+    eighty = date.today().replace(year=date.today().year - 86).isoformat()
+    patient = make_patient(date_of_birth=eighty, last_visit=None)
+
+    overview = client.get(f"/patients/{patient['id']}/summary").json()["overview"]
+
+    assert "is an 86-year-old patient" in overview
+
+
 def test_excerpt_takes_the_first_sentence_and_caps_its_length() -> None:
     assert _excerpt("First sentence. Second sentence.") == "First sentence."
     assert _excerpt("No full stop") == "No full stop."
@@ -147,6 +187,13 @@ def test_excerpt_takes_the_first_sentence_and_caps_its_length() -> None:
     long = _excerpt("word " * 100)
     assert len(long) <= 220
     assert long.endswith("…")
+
+
+def test_excerpt_does_not_stop_at_a_title() -> None:
+    assert _excerpt("Mr. Okafor called about a refill. LDL 118.") == (
+        "Mr. Okafor called about a refill."
+    )
+    assert _excerpt("Seen by Dr. Lee today. Stable.") == "Seen by Dr. Lee today."
 
 
 def test_prompt_wraps_notes_as_data() -> None:

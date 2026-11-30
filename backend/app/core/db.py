@@ -23,7 +23,9 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
+# hide_parameters: a failed statement's error message would otherwise include its
+# bound values, which are patient data, and that message reaches the log.
+engine = create_async_engine(get_settings().database_url, pool_pre_ping=True, hide_parameters=True)
 
 # expire_on_commit=False: an async session cannot lazy-load after commit, so
 # objects must stay readable when the handler serializes them.

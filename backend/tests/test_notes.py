@@ -31,13 +31,49 @@ def test_timestamp_defaults_to_the_current_time(client: TestClient, make_patient
     assert abs(datetime.now(UTC) - written) < timedelta(seconds=10)
 
 
+def test_accepts_text_as_another_name_for_content(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+
+    response = client.post(
+        f"/patients/{patient['id']}/notes",
+        json={"text": "BP 128/80.", "timestamp": "2026-10-01T14:30:00Z"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["content"] == "BP 128/80."
+
+
+def test_a_timestamp_without_an_offset_is_read_as_utc(
+    client: TestClient, make_patient: Any
+) -> None:
+    patient = make_patient()
+
+    response = client.post(
+        f"/patients/{patient['id']}/notes",
+        json={"content": "Seen.", "timestamp": "2026-10-01T14:30:00"},
+    )
+
+    assert response.status_code == 201
+    written = datetime.fromisoformat(response.json()["timestamp"])
+    assert written == datetime(2026, 10, 1, 14, 30, tzinfo=UTC)
+
+
+def test_a_malformed_note_id_is_404(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+
+    response = client.delete(f"/patients/{patient['id']}/notes/7")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "NOTE_NOT_FOUND"
+
+
 @pytest.mark.parametrize(
     ("payload", "field"),
     [
         ({"content": "   "}, "content"),
         ({}, "content"),
         ({"content": "x" * 10_001}, "content"),
-        ({"content": "ok", "timestamp": "2026-10-01T14:30:00"}, "timestamp"),
+        ({"content": "ok", "timestamp": "yesterday"}, "timestamp"),
         ({"content": "ok", "timestamp": "2999-01-01T00:00:00Z"}, "timestamp"),
         ({"content": "ok", "author": "me"}, "author"),
     ],

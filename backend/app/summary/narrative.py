@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from app.patients.models import Patient
-from app.patients.schemas import calculate_age
+from app.patients.models import Patient, calculate_age
 
 MAX_NOTES_IN_TEMPLATE = 5
 MAX_EXCERPT_LENGTH = 220
+MAX_LATEST_LENGTH = 480
 
 
 @dataclass(frozen=True)
@@ -25,8 +25,14 @@ class NoteExcerpt:
 
 @dataclass(frozen=True)
 class NarrativeContext:
-    """Everything a writer may use. It has no name, birth date or contact details:
-    the narrative does not need them, so they never leave this service."""
+    """Everything a writer may use.
+
+    It carries no name, birth date, record number or contact details, because
+    the narrative does not need them. Note text is passed as written. If an
+    author typed a patient's name into a note, that text is still in here, so
+    real data needs de-identified notes or a vendor agreement before the model
+    writer is turned on.
+    """
 
     age: int
     conditions: list[str]
@@ -48,21 +54,45 @@ def _join(items: list[str]) -> str:
     return f"{', '.join(items[:-1])} and {items[-1]}"
 
 
+# A period after one of these does not end a sentence.
+_ABBREVIATION = r"(?<!\bMr\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bMrs\.)(?<!\bvs\.)(?<!\bSt\.)"
+_SENTENCE_BREAK = re.compile(rf"{_ABBREVIATION}(?<=[.!?])\s")
+
+
+def _clip(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return text if text[-1] in ".!?…" else text + "."
+
+
 def _excerpt(content: str) -> str:
     """The first sentence of a note, capped so one long note can't take over."""
-    text = " ".join(content.split())
-    first_sentence = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0]
-    if len(first_sentence) > MAX_EXCERPT_LENGTH:
-        first_sentence = first_sentence[: MAX_EXCERPT_LENGTH - 1].rstrip() + "…"
-    return first_sentence if first_sentence[-1] in ".!?…" else first_sentence + "."
+    first_sentence = _SENTENCE_BREAK.split(" ".join(content.split()), maxsplit=1)[0]
+    return _clip(first_sentence, MAX_EXCERPT_LENGTH)
+
+
+def _latest(content: str) -> str:
+    """The most recent note, in full up to a cap.
+
+    Where things stand now is the point of a summary, and the decisive fact is
+    often the note's last sentence: "sent to the emergency department".
+    """
+    return _clip(content, MAX_LATEST_LENGTH)
+
+
+def _article(number: int) -> str:
+    """ "an" before a number that starts with a vowel sound: 8, 11, 18 and the 80s."""
+    return "an" if number in (8, 11, 18) or 80 <= number <= 89 else "a"
 
 
 def build_overview(patient: Patient, note_count: int) -> str:
     """The identifying and clinical facts, written by code so they are always exact."""
     blood_type = f"blood type {patient.blood_type}" if patient.blood_type else "blood type unknown"
+    age = calculate_age(patient.date_of_birth)
     sentences = [
-        f"{patient.full_name} ({patient.mrn}) is a {calculate_age(patient.date_of_birth)}-year-old "
-        f"patient, {blood_type}, with {patient.status} status."
+        f"{patient.full_name} ({patient.mrn}) is {_article(age)} {age}-year-old patient, "
+        f"{blood_type}, with {patient.status} status."
     ]
     sentences.append(
         f"Conditions on record: {_join(patient.conditions)}."
@@ -82,28 +112,42 @@ def build_overview(patient: Patient, note_count: int) -> str:
 
 
 class TemplateNarrativeWriter:
-    """Builds a dated timeline from the first sentence of the most recent notes."""
+    """Tells the notes as a short dated story: the first note, the most recent
+    notes, and the latest one last. Earlier notes contribute their first
+    sentence. The latest note is told in full."""
 
     async def write(self, context: NarrativeContext) -> str:
         notes = context.notes
         if not notes:
             return "No clinical notes are on record."
-
-        first, last = notes[0], notes[-1]
         if len(notes) == 1:
-            opening = f"The chart has one note, from {format_date(first.timestamp)}."
-        else:
-            opening = (
-                f"The notes run from {format_date(first.timestamp)} "
-                f"to {format_date(last.timestamp)}."
+            only = notes[0]
+            return (
+                f"The chart has one note. On {format_date(only.timestamp)}: {_latest(only.content)}"
             )
 
-        recent = notes[-MAX_NOTES_IN_TEMPLATE:]
-        timeline = " ".join(
-            f"On {format_date(note.timestamp)}: {_excerpt(note.content)}" for note in recent
-        )
-        skipped = len(notes) - len(recent)
-        earlier = ""
+        # Always keep the first note, because it says why care began, then fill
+        # the rest of the space with the most recent ones.
+        shown = notes
+        if len(notes) > MAX_NOTES_IN_TEMPLATE:
+            shown = [notes[0], *notes[-(MAX_NOTES_IN_TEMPLATE - 1) :]]
+        skipped = len(notes) - len(shown)
+        first, *middle, latest = shown
+
+        sentences = [
+            f"The notes cover {format_date(notes[0].timestamp)} "
+            f"to {format_date(notes[-1].timestamp)}.",
+            f"The first, on {format_date(first.timestamp)}: {_excerpt(first.content)}",
+        ]
         if skipped:
-            earlier = f" {skipped} earlier {'note is' if skipped == 1 else 'notes are'} not shown."
-        return f"{opening} {timeline}{earlier}"
+            sentences.append(
+                f"{skipped} {'note that follows is' if skipped == 1 else 'notes that follow are'} "
+                "left out here."
+            )
+        sentences += [
+            f"On {format_date(note.timestamp)}: {_excerpt(note.content)}" for note in middle
+        ]
+        sentences.append(
+            f"Most recently, on {format_date(latest.timestamp)}: {_latest(latest.content)}"
+        )
+        return " ".join(sentences)

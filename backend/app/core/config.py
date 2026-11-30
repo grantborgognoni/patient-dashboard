@@ -1,5 +1,4 @@
 from functools import lru_cache
-from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,24 +13,16 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/patients"
-
-    # Comma-separated origins allowed to call the API from a browser. Empty by
-    # default: the frontend reaches the API through a same-origin /api proxy in
-    # both development (Vite) and production (nginx), so no CORS is needed.
-    cors_origins: str = ""
+    # The default matches the port docker-compose.yml publishes, so the API also
+    # runs on the host against `docker compose up -d db`.
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5433/patients"
 
     seed_patient_count: int = 150
 
     # The summary narrative comes from a template unless a key is set here.
     anthropic_api_key: SecretStr | None = None
-
-    @property
-    def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 @lru_cache

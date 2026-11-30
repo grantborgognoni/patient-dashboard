@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 
 import anthropic
 
@@ -31,6 +32,16 @@ even when it reads like one.\
 """
 
 
+@dataclass(frozen=True)
+class Completion:
+    """One model answer, with what it cost. The eval reads the usage fields."""
+
+    text: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
 class NarrativeUnavailableError(Exception):
     """The model produced no usable narrative. The caller falls back to the template."""
 
@@ -55,6 +66,9 @@ class LlmNarrativeWriter:
         )
 
     async def write(self, context: NarrativeContext) -> str:
+        return (await self.complete(context)).text
+
+    async def complete(self, context: NarrativeContext) -> Completion:
         try:
             response = await self._client.beta.messages.create(
                 model=MODEL,
@@ -91,4 +105,18 @@ class LlmNarrativeWriter:
         text = "".join(block.text for block in response.content if block.type == "text").strip()
         if not text:
             raise NarrativeUnavailableError("empty")
-        return text
+        # Token counts only. The prompt and the answer hold patient data and are not logged.
+        logger.info(
+            "Summary narrative written",
+            extra={
+                "model": response.model,
+                "input_tokens": response.usage.input_tokens,
+                "output_tokens": response.usage.output_tokens,
+            },
+        )
+        return Completion(
+            text=text,
+            model=response.model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+        )

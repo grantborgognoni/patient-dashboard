@@ -2,7 +2,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -11,7 +10,7 @@ from app.core.config import get_settings
 from app.core.db import SessionDep, engine
 from app.core.errors import ErrorResponse, register_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import REQUEST_ID_HEADER, RequestLoggingMiddleware
+from app.core.middleware import RequestLoggingMiddleware
 from app.notes.router import router as notes_router
 from app.patients.router import router as patients_router
 from app.summary.router import router as summary_router
@@ -63,15 +62,6 @@ def create_app() -> FastAPI:
         responses={422: {"model": ErrorResponse, "description": "The request has invalid fields."}},
     )
 
-    if settings.cors_origin_list:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=settings.cors_origin_list,
-            allow_methods=["GET", "POST", "PUT", "DELETE"],
-            allow_headers=["Content-Type", REQUEST_ID_HEADER],
-            expose_headers=[REQUEST_ID_HEADER, "Location"],
-        )
-    # Added last, so it is outermost and logs every request, CORS preflights included.
     app.add_middleware(RequestLoggingMiddleware)
 
     register_error_handlers(app)

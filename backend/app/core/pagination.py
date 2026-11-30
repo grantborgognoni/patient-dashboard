@@ -7,7 +7,7 @@ MAX_PAGE_SIZE = 100
 
 
 class Page[T](BaseModel):
-    """The envelope every list endpoint returns."""
+    """The envelope a paginated list endpoint returns."""
 
     items: list[T]
     total: int
