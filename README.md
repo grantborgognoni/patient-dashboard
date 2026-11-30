@@ -2,9 +2,9 @@
 
 A patient management dashboard for a medical practice. Staff search and sort the patient list, open a patient's record, keep clinical notes, and read a generated summary.
 
-The stack is React and TypeScript on Vite, FastAPI, and PostgreSQL. One command starts all of it.
+React and TypeScript on Vite, FastAPI, and PostgreSQL. One command starts all of it.
 
-![The patient detail page, with the identity band, summary and notes](docs/screenshots/patient-detail.jpg)
+![The patient page, with the identity band, summary and notes](docs/screenshots/patient-detail.jpg)
 
 | Dashboard | Patient list |
 |---|---|
@@ -25,46 +25,74 @@ docker compose up --build
 | API | http://localhost:8000 |
 | Interactive API docs | http://localhost:8000/docs |
 
-The first start runs the database migration and seeds 150 synthetic patients with about 600 notes. To start again from an empty database, run `docker compose down --volumes`.
+The first start runs the database migration and seeds 150 synthetic patients with about 600 notes. To start again from an empty database, run `docker compose down --volumes`. If a port is taken, change `WEB_PORT`, `API_PORT` or `DB_PORT` in `.env`.
 
-If a port is taken, change `WEB_PORT`, `API_PORT` or `DB_PORT` in `.env`.
+## What to look at first
 
-## Develop
+Five decisions shape the rest. Each has the file where you can see it.
 
-`make help` lists every command. The ones you need most:
+1. **One API contract, generated.** FastAPI's OpenAPI spec produces the frontend's types, and CI fails when either side drifts. See `openapi.json` and `frontend/src/api/schema.ts`.
+2. **`PUT` can't erase data by omission.** Every field is required on update, so a client that forgets `allergies` gets a `422`. See `backend/app/patients/schemas.py`.
+3. **Code writes the facts, a model writes only the narrative.** The summary's name, age, blood type and allergies come straight from the database. A language model is optional, receives no identifier fields, and falls back to a template. An eval with 16 synthetic charts guards it. See `backend/app/summary/` and `backend/evals/`.
+4. **Patient data stays out of the logs.** Request logs leave out query strings and bodies, and database errors hide their values. See `backend/app/core/middleware.py` and `backend/tests/test_requests.py`.
+5. **List state lives in the URL.** Search, filters, sort and page are validated URL parameters, so a view is a link and Back works. Search is debounced and cancels stale requests. See `search.ts`, `queries.ts` and `components/patient-list-toolbar.tsx` in `frontend/src/features/patients/`.
 
-| Command | What it does |
+All decisions, with reasons and rejected options: [docs/decisions.md](docs/decisions.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>React app"]
+
+    subgraph compose["docker compose"]
+        web["frontend<br/>nginx: static files and /api proxy"]
+        api["backend<br/>FastAPI"]
+        db[("db<br/>PostgreSQL")]
+    end
+
+    model["Language model API<br/>optional"]
+
+    browser -->|"pages and /api/*"| web
+    web -->|"/api stripped"| api
+    api -->|"async SQLAlchemy"| db
+    api -.->|"notes only, no identifier fields"| model
+```
+
+The API contract flows one way, and CI checks each arrow:
+
+```mermaid
+flowchart LR
+    schemas["Pydantic schemas<br/>backend/app/*/schemas.py"] -->|"make api-types"| spec["openapi.json"]
+    spec -->|"openapi-typescript"| types["src/api/schema.ts"]
+    types --> client["Typed client<br/>src/api/client.ts"]
+    client --> ui["Queries, forms, pages"]
+```
+
+Both sides are organized by feature (`patients`, `notes`, `summary`), not by layer, so a change touches one folder on each side.
+
+## Where things are
+
+| To see | Open |
 |---|---|
-| `make dev` | Starts the stack with hot reload for the backend and the frontend. |
-| `make check` | Runs every check CI runs: format, lint, types, tests and build. |
-| `make test` | Runs the API tests against Postgres and the component tests. |
-| `make api-types` | Regenerates `openapi.json` and the frontend's API types from the backend. |
-| `make hooks` | Installs a pre-commit hook that runs format and lint checks. |
-
-To run checks on your machine, install [uv](https://docs.astral.sh/uv/) and Node 24, then run `make install`. uv downloads the right Python version and manages the virtualenv, so you don't create or activate one.
-
-## Project layout
-
-```
-backend/
-  app/
-    core/        Config, database session, error handling, logging, pagination
-    patients/    Model, schemas, queries and routes for patients
-    notes/       The same four files for clinical notes
-    summary/     Summary endpoint: template writer, optional LLM writer
-    seed/        Synthetic data, loaded once into an empty database
-  alembic/       Migrations
-  tests/         API tests that run against a real Postgres
-frontend/
-  src/
-    api/         Generated API types and the one fetch client
-    routes/      One thin file per URL. Reads the URL, renders a page
-    features/    Patients, notes, summary, dashboard: queries and components
-    components/  App shell, shared states, and shadcn/ui primitives in ui/
-openapi.json     The API contract. Generated from the backend, read by the frontend
-```
-
-Both sides are organized by feature, not by layer. A change to patients touches one folder on each side.
+| The schema, with the reason for each column | `backend/app/patients/models.py`, `backend/alembic/versions/` |
+| Search, sort and pagination | `backend/app/patients/repository.py` |
+| Server-side validation | `backend/app/patients/schemas.py`, `backend/app/notes/schemas.py` |
+| The error envelope and status codes | `backend/app/core/errors.py` |
+| Request logging | `backend/app/core/middleware.py` |
+| The summary: template, model and fallback | `backend/app/summary/` |
+| The summary eval: cases, code checks, model judge | `backend/evals/`, results in `backend/evals/BASELINE.md` |
+| Seed data | `backend/app/seed/` |
+| API tests | `backend/tests/` |
+| The one fetch client and error type | `frontend/src/api/client.ts` |
+| URL state and the non-blocking search | `frontend/src/features/patients/search.ts`, `queries.ts`, `components/patient-list-toolbar.tsx` |
+| Loading, failed and empty states | `frontend/src/features/patients/components/patient-list-page.tsx`, `patient-table.tsx` |
+| The form, the unsaved-changes guard and server error mapping | `frontend/src/features/patients/form-schema.ts`, `components/patient-form.tsx` |
+| Notes and the summary view | `frontend/src/features/notes/`, `frontend/src/features/summary/` |
+| Sidebar, breadcrumb header, command palette and the phone drawer | `frontend/src/components/layout/` |
+| Routes, including the 404 | `frontend/src/routes/`, `frontend/src/components/not-found.tsx` |
+| Component tests | `frontend/src/**/*.test.tsx`, `frontend/src/test/` |
+| Containers and CI | `docker-compose.yml`, `docker-compose.dev.yml`, `.github/workflows/ci.yml` |
 
 ## API
 
@@ -78,11 +106,11 @@ Both sides are organized by feature, not by layer. A change to patients touches 
 | `PUT` | `/patients/{id}` | Replaces a patient. Every field is required. |
 | `DELETE` | `/patients/{id}` | Deletes a patient and their notes. `204`. |
 | `GET` | `/patients/{id}/notes` | The patient's notes, newest first. |
-| `POST` | `/patients/{id}/notes` | Adds a note. Body: `content` and an optional `timestamp`. |
+| `POST` | `/patients/{id}/notes` | Adds a note. Body: `content` (or `text`) and an optional `timestamp`. |
 | `DELETE` | `/patients/{id}/notes/{note_id}` | Deletes a note. `204`. |
-| `GET` | `/patients/{id}/summary` | A readable summary built from the profile and the notes. |
+| `GET` | `/patients/{id}/summary` | The summary as one `summary` string, plus its parts and the facts behind it. |
 
-Every error has one shape, so a client handles failures in one place:
+Every error has one shape. Clients branch on `code`. The `request_id` is also in the `X-Request-ID` header and on every log line for that request.
 
 ```json
 {
@@ -93,93 +121,69 @@ Every error has one shape, so a client handles failures in one place:
 }
 ```
 
-Clients branch on `code`. The `request_id` is also in the `X-Request-ID` header and on every log line for that request.
+## Evaluating the summary
 
-## Decisions
+The narrative is the one output a language model writes, so it has an eval. Sixteen synthetic charts cover routine follow-ups, a last note that is urgent, sparse and long charts, a prompt injection typed into a note, a name typed into a note, and clinical shorthand.
 
-Each row gives the choice, the reason, and what was rejected.
+Each summary is graded by four code checks and a model judge:
 
-### Across the stack
+- **Code checks:** every number appears in the notes, the latest note's key fact is mentioned, no forbidden term appears (an unstated diagnosis, injected text, a name), and it is one paragraph of prose.
+- **Judge:** a different model answers two questions: is every statement supported by the notes, and does the summary say where things stand now. The judge is itself tested first on five summaries with known answers.
 
-| Decision | Reason | Rejected |
-|---|---|---|
-| The backend's OpenAPI spec is the single contract. The frontend's types are generated from it, and CI fails when either side drifts. | An API change breaks the frontend build, not production. Nothing about the API is written twice by hand. | Hand-written TypeScript interfaces, which drift silently. |
-| Validation has three layers: Pydantic at the API, constraints in Postgres, and zod in the form. | Pydantic is the authority. Postgres guards against any writer that skips the API. zod only gives faster feedback. | Client-only validation, or trusting the API layer alone. |
-| The browser calls `/api` on its own origin. Vite proxies it in development and nginx in production. | No CORS configuration and no API URL baked into the build. The same image runs anywhere. | A `VITE_API_URL` setting plus CORS. |
-| The code is organized by feature on both sides. | The brief says the app grows to more user types and workflows. Features can be added and removed as folders. | Folders by layer (`models/`, `schemas/`, `routers/`), which spread one change across the tree. |
-
-### Backend
-
-| Decision | Reason | Rejected |
-|---|---|---|
-| SQLAlchemy 2 with separate Pydantic schemas. | The table shape and the API shape change for different reasons. The list endpoint returns a slimmer shape than the detail endpoint. | SQLModel, which merges the two and couples the API to the table. |
-| Async SQLAlchemy with psycopg 3. | Requests are I/O bound, and the summary can wait on a language model. One driver serves the async app and the sync migrations. | Sync endpoints, which are simpler but hold a thread during a slow model call. |
-| Alembic migrations, written by hand, run by the container before the app starts. | The migration creates an extension, a sequence and a generated column, which autogenerate misses. The tests build their schema from it. | `create_all()` at startup. In production, migrations run as a release step, not on every replica. |
-| UUID primary keys, plus a readable record number (`MRN-100001`) from a Postgres sequence. | A patient URL can't be guessed or counted. Staff still get a short number to read aloud and search. | Serial integer IDs in URLs. |
-| Status and blood type are text with a `CHECK` constraint. | Adding a value is an ordinary migration. | Native Postgres enums, which need `ALTER TYPE` and can't drop a value. |
-| Search uses one generated column (`search_text`) with a trigram index. | Search is one indexed predicate across name, record number and email, in any word order. | `ILIKE` across four columns joined by `OR`, which can't use one index. |
-| Offset pagination with a total count and a stable sort. | The UI needs page numbers and sorting by any column. The unique tiebreaker stops a row appearing on two pages. | Keyset pagination. It is the right move for very large tables, and it removes page numbers. |
-| `PUT` requires every field. An omitted field is a `422`. | `PUT` replaces the record. A client that forgets `allergies` must not erase them. | Defaults on the update schema, which turn a missing field into a silent wipe. |
-| The summary's facts are rendered by code. Only the narrative paragraph can come from a language model. | Name, age, blood type and allergies must be exact, so a model never writes them. The response says which writer produced the narrative. | Asking a model for the whole summary. |
-| The model is optional and off by default. Without `ANTHROPIC_API_KEY`, a template writes the narrative. If the model fails, the template is the fallback. | `docker compose up` works with no key. The endpoint never fails because a vendor did. | Requiring a key to run the project. |
-| The model receives the notes, age, conditions and allergies. It never receives the name, birth date, record number or contact details. | Send the minimum the task needs. A test asserts that no identifier reaches the prompt. | Sending the whole patient record. |
-| Request logs are structured JSON with a request ID. They leave out the query string and all bodies. | A search puts a patient's name in the query string. That must not reach the logs. | Uvicorn's access log, which records the full URL. |
-| The seed runs in the container's start script and does nothing when patients exist. | It is safe on every start and with several workers. A fixed random seed gives the same data each time. | Seeding in FastAPI's startup hook, which runs once per worker. |
-| Tests run against a real Postgres, never SQLite. | The schema uses arrays, a generated column and a trigram index. A different engine would prove nothing about them. | An in-memory SQLite database. |
-
-### Frontend
-
-| Decision | Reason | Rejected |
-|---|---|---|
-| TanStack Query holds server state. The URL holds list state. There is no client state store. | Every piece of state here is either on the server or in the address bar. A filtered list is a link you can share, and the back button works. | Redux or Zustand, which would copy server data into a second cache. |
-| TanStack Router. | The list state lives in the URL, and this router validates and types search parameters with a schema. A malformed link falls back to defaults. It also splits each route into its own chunk. | React Router, where search parameters are untyped strings. |
-| Search is debounced by 300 ms, cancels the in-flight request, and keeps the previous rows on screen. | Typing stays instant, a slow response can't overwrite a newer one, and the list never blanks. This is the "non-blocking search" requirement. | Filtering in the browser, which needs every patient loaded. |
-| Pagination is done by the server, 20 rows a page, with no list virtualization. | The page never holds more than 20 rows, so there is nothing to virtualize. It works the same at 150 patients or 150,000. | Loading everything and virtualizing the rows. |
-| shadcn/ui on Base UI, with Tailwind. | The components are accessible and their source lives in this repo, so they can be restyled without fighting a library. | MUI or Ant Design, which bring their own look and a heavier bundle. |
-| react-hook-form with zod. Server validation errors are set on the field that caused them. | The person sees the server's answer next to the input, not in a generic alert. A network failure keeps what they typed. | Showing only a toast on a failed save. |
-| One fetch client, and one `ApiError` type with a `code`. A lint rule bans `fetch` everywhere else. | Every request gets the same handling for errors, offline and cancellation. Callers branch on a code, not on message text. | Calling `fetch` from components. |
-| Loading, failed and empty are three separate states on every list. | "The list didn't load" and "there are no patients" are different facts, and only one of them should offer **Try again**. | `data ?? []`, which shows a failed load as an empty list. |
-| TypeScript 5.9, not 7. | The OpenAPI type generator depends on the TypeScript 5 compiler API. | TypeScript 7, the Vite template's default. |
-
-### Product
-
-| Decision | Reason |
+| Writer | Result |
 |---|---|
-| The patient page opens with an identity band: name, record number, age, birth date, blood type, and allergies in the alert color. | It works like a hospital wristband. Allergies stay in view above every section. |
-| The dashboard leads with critical patients, not totals. | Staff open the app to learn who needs attention first. |
-| Status is always a word, never a color alone. | It reads without color vision. The chart colors pass a color-vision-deficiency check in both themes. |
-| The typeface is Atkinson Hyperlegible. | It is drawn so that `0` and `O`, and `1` and `l`, differ. Staff read record numbers and dates all day. |
+| Model (`claude-opus-5-5`), 3 runs per case | 48 of 48 runs pass all six checks |
+| Template, code checks only | 13 of 16 cases pass |
 
-## Brief coverage
+Building the eval improved the template twice before any model call: it now tells the latest note in full, and it no longer cuts a sentence at "Mr.". Details are in [backend/evals/BASELINE.md](backend/evals/BASELINE.md). `make eval-template` is free. `make eval` needs a key and costs about $0.50.
 
-Parts 1 to 5 are complete. The brief asks for one or two stretch goals. Here is what was chosen and why.
+## Scope
 
-| Stretch goal | Status | Note |
-|---|---|---|
-| Sorting and filtering on the list endpoint | Done | Part 2 needs it anyway. |
-| Request logging middleware | Done | With request IDs, and with patient data kept out of the logs. |
-| Alembic migrations | Done | Part 1 asks for a reproducible schema. |
-| Unit tests for API endpoints | Done | 79 tests, run against Postgres. |
-| Component tests for critical UI | Done | 23 tests of the list and the form, through the real router and API client. |
-| CI configuration | Done | Backend, frontend, and a job that starts the Docker stack and smoke-tests it. |
-| Hot reload in Docker | Done | `make dev`. |
-| Code splitting | Done | One chunk per route, from the router plugin. |
-| Patient status chart, light and dark themes | Done | Both small, on the dashboard and in the header. |
-| List virtualization | Skipped | Server pagination makes it unnecessary. See the decisions table. |
-| End-to-end tests | Skipped | The CI smoke test covers the wiring. A Playwright run of the add-patient journey is the next test to add. |
+Parts 1 to 5 of the brief are complete. [docs/requirements.md](docs/requirements.md) lists every requirement with its status and the file that meets it.
+
+The brief asks for one or two stretch goals. The two chosen on purpose:
+
+- **Advanced backend.** Sort and filter parameters on the list, request logging middleware, and Alembic migrations.
+- **Testing and quality.** 104 backend tests that run against Postgres, and 44 component tests that run the real router and API client.
+
+A few others came with the design and cost little: one chunk per route from the router plugin, light and dark themes from the token setup, a status chart on the dashboard, CI, and hot reload in Docker (`make dev`).
+
+Skipped on purpose: list virtualization, because server pagination never puts more than 20 rows on the page, and browser end-to-end tests, where CI's smoke test of the Docker stack covers the wiring for now.
+
+## Develop
+
+`make help` lists every command.
+
+| Command | What it does |
+|---|---|
+| `make dev` | Starts the stack with hot reload for the backend and the frontend. |
+| `make check` | Runs the checks from CI's backend and frontend jobs, including the contract check. |
+| `make test` | Runs the API tests against Postgres and the component tests. |
+| `make api-types` | Regenerates `openapi.json` and the frontend's API types from the backend. |
+| `make hooks` | Installs a pre-commit hook that runs format and lint checks. |
+
+To run the app on your machine without Docker, install [uv](https://docs.astral.sh/uv/), Node 24 and `make`. uv downloads the right Python and manages the virtualenv.
+
+```sh
+make install
+docker compose up -d db
+cd backend && uv run alembic upgrade head && uv run python -m app.seed && uv run uvicorn app.main:app --reload
+cd frontend && npm run dev   # in a second terminal, then open http://localhost:5173
+```
 
 ## Limits and next steps
 
-This is a take-home, so some production concerns are named here and not built:
+A take-home names some production concerns without building them:
 
-- **Authentication, roles and an audit trail.** Real patient data needs all three before anything else. Every read and write would record who did it.
+- **Authentication, roles and an audit trail.** Real patient data needs all three first.
 - **Soft delete.** `DELETE` removes the row, as the brief asks. A clinical record is normally retired, not erased.
-- **Concurrent edits.** Two people editing one patient: the last save wins. An `ETag` with `If-Match` on `PUT` would reject the stale one.
-- **Summary caching.** The summary is rebuilt on each request. With a model in use, cache it by a hash of the notes.
-- **A BAA before real data reaches a model.** The seed data is synthetic. Real notes can't go to a vendor without one.
-- **Coded vocabularies.** Conditions and allergies are free text. Real systems use ICD-10, SNOMED and RxNorm codes.
-- **A content security policy.** The nginx config sets basic security headers and no CSP yet.
+- **Concurrent edits.** The last save wins. An `ETag` with `If-Match` on `PUT` would reject the stale one.
+- **Summary caching, and a vendor agreement before real notes reach a model.** The seed data is synthetic.
+- **Coded vocabularies.** Conditions and allergies are free text, not ICD-10 or RxNorm codes.
+- **Deployment.** Nothing is deployed, so there is no infrastructure code. On GCP this maps to Cloud Run, Cloud SQL and Secret Manager, with the migration as a release job, defined in Terraform.
 
 ## How this was built
 
-Built with Claude Code as a pair programmer. `CLAUDE.md` and `.claude/skills/` hold the rules it works under in this repo, including a review checklist.
+Built with Claude Code as a pair programmer, under the rules in `CLAUDE.md`.
+
+The part worth describing is the review loop in `.claude/skills/review/`. After the checks were green, independent reviewers ran in parallel, each in a fresh context with one job: audit the build against the brief, hunt for defects, critique the interface, and audit the repo's structure. A finding was fixed only after it was reproduced. Two rounds of that loop caught what the test suite had missed, including three confirmed bugs: database errors wrote query values to the log, a NUL character in a text field returned a `500`, and check constraints were created with a doubled name prefix. Each now has a test.
