@@ -24,7 +24,7 @@ export function StatusChart({ stats }: { stats: PatientStats }) {
         aria-label={`Patients by status: ${rows
           .map((row) => `${row.count} ${STATUS_META[row.status].label.toLowerCase()}`)
           .join(', ')}`}
-        className="flex h-3 gap-0.5"
+        className="animate-grow-in flex h-2.5 gap-0.5"
       >
         {rows
           .filter((row) => row.count > 0)
@@ -32,7 +32,7 @@ export function StatusChart({ stats }: { stats: PatientStats }) {
             <div
               key={row.status}
               title={`${STATUS_META[row.status].label}: ${row.count} (${formatShare(row.share)})`}
-              className={`${STATUS_META[row.status].bar} min-w-1 first:rounded-l-sm last:rounded-r-sm`}
+              className={`${STATUS_META[row.status].bar} min-w-1 first:rounded-l-full last:rounded-r-full`}
               style={{ flexGrow: row.count, flexBasis: 0 }}
             />
           ))}
@@ -44,7 +44,7 @@ export function StatusChart({ stats }: { stats: PatientStats }) {
             <Link
               to="/patients"
               search={{ status: [row.status] }}
-              className="tabular flex items-center gap-2.5 rounded-sm py-2 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="tabular -mx-2 flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/80"
             >
               <span
                 aria-hidden="true"

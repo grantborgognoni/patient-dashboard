@@ -1,10 +1,12 @@
+import { ArrowDownIcon, ArrowUpIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react'
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 
 import type { PatientListItem, PatientSort, SortOrder } from '@/api/schema'
+import { PatientAvatar } from '@/features/patients/components/patient-avatar'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -13,16 +15,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDate, fullName } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 
 import { StatusBadge } from './status-badge'
 
 interface PatientTableProps {
-  patients: PatientListItem[]
+  /** The rows, or `null` while the first page loads. */
+  patients: PatientListItem[] | null
   sort: PatientSort
   order: SortOrder
   onSortChange: (sort: PatientSort) => void
+  /** Shown in place of the rows when the list is empty. */
+  emptyState: ReactNode
 }
+
+const SKELETON_ROWS = 10
+const headClass = 'h-10 text-xs font-medium text-muted-foreground'
 
 interface SortableHeadProps {
   column: PatientSort
@@ -31,20 +39,34 @@ interface SortableHeadProps {
   order: SortOrder
   onSortChange: (sort: PatientSort) => void
   className?: string
+  align?: 'left' | 'right'
 }
 
-function SortableHead({ column, label, sort, order, onSortChange, className }: SortableHeadProps) {
+function SortableHead({
+  column,
+  label,
+  sort,
+  order,
+  onSortChange,
+  className,
+  align = 'left',
+}: SortableHeadProps) {
   const isSorted = sort === column
-  const Icon = !isSorted ? ChevronsUpDownIcon : order === 'asc' ? ArrowUpIcon : ArrowDownIcon
+  const Icon = !isSorted ? CaretUpDownIcon : order === 'asc' ? ArrowUpIcon : ArrowDownIcon
   return (
     <TableHead
       aria-sort={isSorted ? (order === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={className}
+      className={cn(headClass, align === 'right' && 'text-right', className)}
     >
       <Button
         variant="ghost"
-        size="sm"
-        className={cn('-ml-2.5 text-sm', isSorted ? 'text-foreground' : 'text-muted-foreground')}
+        size="xs"
+        className={cn(
+          // As wide as the cell, so the whole header is the target, not only the word.
+          'h-8 w-[calc(100%+1rem)] font-medium hover:bg-accent',
+          align === 'right' ? '-mr-2 justify-end' : '-ml-2 justify-start',
+          isSorted ? 'text-foreground' : 'text-muted-foreground',
+        )}
         onClick={() => onSortChange(column)}
       >
         {label}
@@ -55,50 +77,107 @@ function SortableHead({ column, label, sort, order, onSortChange, className }: S
 }
 
 /**
- * The patient list: a table from the `md` breakpoint up, and stacked cards on a
- * phone, where five columns would force sideways scrolling.
+ * The patient list: a table from the `md` breakpoint up, and compact cards on a
+ * phone, where six columns would force sideways scrolling.
  *
- * Memoized because the toolbar above re-renders on every keystroke, and these
- * rows only change when the server returns a new page.
+ * The header and the column widths are fixed, so loading, empty and loaded
+ * states share one frame and nothing shifts when the rows arrive or a filter
+ * changes. Memoized because the toolbar above re-renders on every keystroke,
+ * and these rows only change when the server returns a new page.
  */
 export const PatientTable = memo(function PatientTable({
   patients,
   sort,
   order,
   onSortChange,
+  emptyState,
 }: PatientTableProps) {
   const headProps = { sort, order, onSortChange }
+  const isLoading = patients === null
+  const isEmpty = patients !== null && patients.length === 0
+
   return (
     <>
       <div className="hidden overflow-hidden rounded-lg border bg-card md:block">
-        <Table>
+        <Table className="table-fixed">
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <SortableHead column="name" label="Patient" className="pl-4" {...headProps} />
-              <SortableHead column="age" label="Age" {...headProps} />
-              <SortableHead column="last_visit" label="Last visit" {...headProps} />
-              <SortableHead column="status" label="Status" {...headProps} />
+            <TableRow className="bg-muted hover:bg-muted">
+              <SortableHead column="name" label="Name" className="pl-5" {...headProps} />
+              <TableHead className={cn(headClass, 'w-36')}>Record number</TableHead>
+              <SortableHead
+                column="age"
+                label="Age"
+                align="right"
+                className="w-20"
+                {...headProps}
+              />
+              <TableHead className={cn(headClass, 'hidden w-40 pl-8 lg:table-cell')}>
+                Date of birth
+              </TableHead>
+              <SortableHead
+                column="last_visit"
+                label="Last visit"
+                className="w-36"
+                {...headProps}
+              />
+              <SortableHead column="status" label="Status" className="w-28" {...headProps} />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {patients.map((patient) => (
-              <TableRow key={patient.id} className="relative">
-                <TableCell className="py-2.5 pl-4">
-                  {/* The link's ::after covers the row, so the whole row opens the patient. */}
-                  <Link
-                    to="/patients/$patientId"
-                    params={{ patientId: patient.id }}
-                    className="font-semibold outline-none after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
-                  >
-                    {fullName(patient)}
-                  </Link>
-                  <div className="tabular text-xs text-muted-foreground">{patient.mrn}</div>
+            {isLoading &&
+              Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <TableRow key={index} className="h-12 hover:bg-transparent">
+                  <TableCell className="pl-5">
+                    <div className="flex items-center gap-2.5">
+                      <Skeleton className="size-7 rounded-full" />
+                      <Skeleton className="h-4 w-36" />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-4 w-24" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="ml-auto h-4 w-6" />
+                  </TableCell>
+                  <TableCell className="hidden pl-8 lg:table-cell">
+                    <Skeleton className="h-4 w-24" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-4 w-24" />
+                  </TableCell>
+                  <TableCell>
+                    <Skeleton className="h-6 w-16" />
+                  </TableCell>
+                </TableRow>
+              ))}
+
+            {isEmpty && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="p-0">
+                  {emptyState}
                 </TableCell>
-                <TableCell className="tabular">
-                  {patient.age}
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    born {formatDate(patient.date_of_birth)}
-                  </span>
+              </TableRow>
+            )}
+
+            {patients?.map((patient) => (
+              <TableRow key={patient.id} data-patient-row className="relative h-12">
+                <TableCell className="pl-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <PatientAvatar patient={patient} />
+                    {/* The link's ::after covers the row, so the whole row opens the patient. */}
+                    <Link
+                      to="/patients/$patientId"
+                      params={{ patientId: patient.id }}
+                      className="truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset"
+                    >
+                      {patient.name}
+                    </Link>
+                  </div>
+                </TableCell>
+                <TableCell className="tabular text-muted-foreground">{patient.mrn}</TableCell>
+                <TableCell className="tabular text-right">{patient.age}</TableCell>
+                <TableCell className="tabular hidden pl-8 text-muted-foreground lg:table-cell">
+                  {formatDate(patient.date_of_birth)}
                 </TableCell>
                 <TableCell
                   className={cn('tabular', !patient.last_visit && 'text-muted-foreground')}
@@ -114,35 +193,50 @@ export const PatientTable = memo(function PatientTable({
         </Table>
       </div>
 
-      <ul className="flex flex-col gap-2 md:hidden">
-        {patients.map((patient) => (
-          <li key={patient.id} className="relative rounded-lg border bg-card p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Link
-                  to="/patients/$patientId"
-                  params={{ patientId: patient.id }}
-                  className="font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
-                >
-                  {fullName(patient)}
-                </Link>
-                <div className="tabular text-xs text-muted-foreground">{patient.mrn}</div>
-              </div>
-              <StatusBadge status={patient.status} />
-            </div>
-            <dl className="tabular mt-2 grid grid-cols-2 gap-x-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Age</dt>
-                <dd>{patient.age}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Last visit</dt>
-                <dd>{patient.last_visit ? formatDate(patient.last_visit) : 'Never seen'}</dd>
-              </div>
-            </dl>
-          </li>
-        ))}
-      </ul>
+      <div className="md:hidden">
+        {isLoading && (
+          <ul className="overflow-hidden rounded-lg border bg-card">
+            {Array.from({ length: 6 }, (_, index) => (
+              <li key={index} className="flex items-center gap-3 border-t p-3 first:border-t-0">
+                <Skeleton className="size-9 rounded-full" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-44" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {isEmpty && <div className="rounded-lg border bg-card">{emptyState}</div>}
+
+        {patients && patients.length > 0 && (
+          <ul className="overflow-hidden rounded-lg border bg-card">
+            {patients.map((patient) => (
+              <li
+                key={patient.id}
+                className="relative flex items-center gap-3 border-t p-3 first:border-t-0"
+              >
+                <PatientAvatar patient={patient} size="md" />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to="/patients/$patientId"
+                    params={{ patientId: patient.id }}
+                    className="block truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset"
+                  >
+                    {patient.name}
+                  </Link>
+                  <p className="tabular text-xs text-muted-foreground">
+                    {patient.mrn}, age {patient.age},{' '}
+                    {patient.last_visit ? `seen ${formatDate(patient.last_visit)}` : 'never seen'}
+                  </p>
+                </div>
+                <StatusBadge status={patient.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </>
   )
 })

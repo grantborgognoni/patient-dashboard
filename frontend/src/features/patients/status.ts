@@ -8,19 +8,19 @@ export const STATUS_META: Record<
   critical: {
     label: 'Critical',
     description: 'Needs urgent follow-up',
-    badge: 'bg-critical-surface text-critical',
+    badge: 'border-transparent bg-critical-surface text-critical',
     bar: 'bg-chart-critical',
   },
   active: {
     label: 'Active',
     description: 'In ongoing care',
-    badge: 'bg-active-surface text-active',
+    badge: 'border-border text-active',
     bar: 'bg-chart-active',
   },
   inactive: {
     label: 'Inactive',
     description: 'Not seen in over a year',
-    badge: 'bg-inactive-surface text-inactive',
+    badge: 'border-border text-inactive',
     bar: 'bg-chart-inactive',
   },
 }

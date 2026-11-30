@@ -30,11 +30,13 @@ function PatientListRoute() {
     (changes: Partial<PatientSearch>) => {
       void navigate({
         search: (previous) => ({ ...previous, ...changes }),
-        // Typing in the search box must not fill the browser history.
-        replace: 'q' in changes,
+        // Refining a search that is already applied replaces the history entry,
+        // so typing does not fill the history. Starting or clearing a search
+        // adds an entry, so Back returns to the list as it was.
+        replace: Boolean(changes.q) && search.q !== '',
       })
     },
-    [navigate],
+    [navigate, search.q],
   )
 
   return <PatientListPage search={search} onSearchChange={onSearchChange} />

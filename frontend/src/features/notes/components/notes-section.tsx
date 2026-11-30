@@ -1,12 +1,10 @@
-import { zodResolver } from '@hookform/resolvers/zod'
+import { TrashIcon } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { Trash2Icon } from 'lucide-react'
+import { cn } from 'cn'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 
-import { ApiError, errorMessage } from '@/api/client'
+import { errorMessage } from '@/api/client'
 import type { NoteRead } from '@/api/schema'
 import { QueryError } from '@/components/query-error'
 import {
@@ -20,33 +18,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
-import { formatDateTime, nowForDateTimeInput, pluralize } from '@/lib/format'
+import { formatDateTime, pluralize } from '@/lib/format'
 
-import { notesQuery, useAddNote, useDeleteNote } from '../queries'
-
-const MAX_NOTE_LENGTH = 10_000
-
-const noteFormSchema = z.object({
-  content: z
-    .string()
-    .trim()
-    .min(1, 'Write the note before you add it.')
-    .max(MAX_NOTE_LENGTH, `Enter ${MAX_NOTE_LENGTH.toLocaleString('en-US')} characters or fewer.`),
-  timestamp: z
-    .string()
-    .min(1, 'Enter the date and time of the note.')
-    .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Enter a valid date and time.')
-    .refine(
-      (value) => new Date(value).getTime() <= Date.now() + 5 * 60_000,
-      "The note time can't be in the future.",
-    ),
-})
-
-type NoteFormValues = z.infer<typeof noteFormSchema>
+import { notesQuery, useDeleteNote } from '../queries'
+import { AddNoteForm } from './add-note-form'
 
 export function NotesSection({ patientId }: { patientId: string }) {
   const query = useQuery(notesQuery(patientId))
@@ -69,7 +45,11 @@ export function NotesSection({ patientId }: { patientId: string }) {
 
       <div className="mt-6">
         {query.isPending && (
-          <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading notes">
+          <div
+            className="delayed-appear flex flex-col gap-4"
+            aria-busy="true"
+            aria-label="Loading notes"
+          >
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
           </div>
@@ -90,30 +70,11 @@ export function NotesSection({ patientId }: { patientId: string }) {
         )}
 
         {query.isSuccess && query.data.length > 0 && (
-          // An ordered list: the notes are a timeline, newest first.
-          <ol className="flex flex-col">
+          // An ordered list: the notes are a timeline, newest first. The rail
+          // and its markers are drawn with borders, so they need no images.
+          <ol className="ml-1.5 border-l">
             {query.data.map((note) => (
-              <li
-                key={note.id}
-                className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t py-3 first:border-t-0 first:pt-0 last:pb-0"
-              >
-                <time
-                  dateTime={note.timestamp}
-                  className="tabular text-sm font-semibold text-muted-foreground"
-                >
-                  {formatDateTime(note.timestamp)}
-                </time>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="row-span-2 text-muted-foreground hover:text-destructive"
-                  aria-label={`Delete the note from ${formatDateTime(note.timestamp)}`}
-                  onClick={() => setNoteToDelete(note)}
-                >
-                  <Trash2Icon />
-                </Button>
-                <p className="max-w-prose leading-relaxed whitespace-pre-wrap">{note.content}</p>
-              </li>
+              <NoteItem key={note.id} note={note} onDelete={() => setNoteToDelete(note)} />
             ))}
           </ol>
         )}
@@ -128,85 +89,58 @@ export function NotesSection({ patientId }: { patientId: string }) {
   )
 }
 
-function AddNoteForm({ patientId }: { patientId: string }) {
-  const addNote = useAddNote(patientId)
-  const form = useForm<NoteFormValues>({
-    resolver: zodResolver(noteFormSchema),
-    defaultValues: { content: '', timestamp: nowForDateTimeInput() },
-  })
-  const { errors } = form.formState
+/** Notes longer than this many characters start collapsed. */
+const COLLAPSE_AFTER = 360
 
-  async function submit(values: NoteFormValues) {
-    try {
-      await addNote.mutateAsync({
-        content: values.content,
-        // The input holds local wall-clock time. Send it as an instant with an offset.
-        timestamp: new Date(values.timestamp).toISOString(),
-      })
-      form.reset({ content: '', timestamp: nowForDateTimeInput() })
-      toast.success('Note added')
-    } catch (error) {
-      const fieldError =
-        error instanceof ApiError
-          ? error.details.find(
-              (detail) => detail.field === 'content' || detail.field === 'timestamp',
-            )
-          : undefined
-      if (fieldError) {
-        form.setError(fieldError.field as keyof NoteFormValues, { message: fieldError.message })
-      } else {
-        // The text stays in the box, so nothing typed is lost.
-        form.setError('root', { message: errorMessage(error) })
-      }
-    }
-  }
+function NoteItem({ note, onDelete }: { note: NoteRead; onDelete: () => void }) {
+  const isLong = note.content.length > COLLAPSE_AFTER
+  const [expanded, setExpanded] = useState(false)
+  const when = formatDateTime(note.timestamp)
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        form.clearErrors('root')
-        void form.handleSubmit(submit)(event)
-      }}
-      className="mt-3 flex flex-col gap-3"
-    >
-      <Field data-invalid={Boolean(errors.content)}>
-        <FieldLabel htmlFor="note-content">New note</FieldLabel>
-        <Textarea
-          id="note-content"
-          rows={3}
-          placeholder="What happened at this visit or call?"
-          aria-invalid={Boolean(errors.content) || undefined}
-          aria-describedby={errors.content ? 'note-content-error' : undefined}
-          {...form.register('content')}
-        />
-        <FieldError id="note-content-error" errors={[errors.content]} />
-      </Field>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <Field data-invalid={Boolean(errors.timestamp)} className="w-auto">
-          <FieldLabel htmlFor="note-timestamp">Date and time</FieldLabel>
-          <Input
-            id="note-timestamp"
-            type="datetime-local"
-            className="w-auto"
-            aria-invalid={Boolean(errors.timestamp) || undefined}
-            aria-describedby={errors.timestamp ? 'note-timestamp-error' : undefined}
-            {...form.register('timestamp')}
-          />
-          <FieldError id="note-timestamp-error" errors={[errors.timestamp]} />
-        </Field>
-        <Button type="submit" size="lg" disabled={addNote.isPending}>
-          {addNote.isPending ? 'Adding…' : 'Add note'}
+    <li className="group relative pb-5 pl-5 last:pb-0">
+      <span
+        aria-hidden="true"
+        className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-muted-foreground/60 ring-4 ring-card"
+      />
+      <div className="flex items-start justify-between gap-3">
+        <time
+          dateTime={note.timestamp}
+          className="tabular text-sm font-semibold text-muted-foreground"
+        >
+          {when}
+        </time>
+        {/* Revealed on hover or focus, like the copy buttons. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-mt-2 -mr-2 text-muted-foreground transition-opacity hover:text-destructive focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+          aria-label={`Delete the note from ${when}`}
+          onClick={onDelete}
+        >
+          <TrashIcon />
         </Button>
       </div>
-
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          The note wasn't added. {errors.root.message}
-        </p>
+      <p
+        className={cn(
+          'mt-0.5 max-w-prose leading-relaxed whitespace-pre-wrap',
+          isLong && !expanded && 'line-clamp-4',
+        )}
+      >
+        {note.content}
+      </p>
+      {isLong && (
+        <Button
+          variant="link"
+          size="xs"
+          className="mt-1 h-auto p-0"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </Button>
       )}
-    </form>
+    </li>
   )
 }
 

@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from 'lucide-react'
+import { WarningIcon } from '@phosphor-icons/react'
 
 import { ApiError, errorMessage } from '@/api/client'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -18,7 +18,7 @@ export function QueryError({ title, error, onRetry }: QueryErrorProps) {
   const requestId = error instanceof ApiError ? error.requestId : null
   return (
     <Alert variant="destructive">
-      <TriangleAlertIcon />
+      <WarningIcon />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <p>{errorMessage(error)}</p>

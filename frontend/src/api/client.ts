@@ -1,6 +1,6 @@
 import createClient from 'openapi-fetch'
 
-import type { ErrorCode, FieldError, paths } from './schema'
+import type { ErrorCode, ErrorResponse, FieldError, paths } from './schema'
 
 /**
  * The one place the app talks to the backend.
@@ -64,12 +64,7 @@ interface FetchResult<T> {
   response: Response
 }
 
-function isErrorBody(body: unknown): body is {
-  error: string
-  code: ErrorCode
-  details?: FieldError[]
-  request_id?: string | null
-} {
+function isErrorBody(body: unknown): body is ErrorResponse {
   return typeof body === 'object' && body !== null && 'code' in body && 'error' in body
 }
 

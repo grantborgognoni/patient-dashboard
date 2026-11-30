@@ -1,17 +1,19 @@
 import type { PagePatientListItem, PatientListItem, PatientRead, PatientStats } from '@/api/schema'
 
 export function listItem(overrides: Partial<PatientListItem> = {}): PatientListItem {
-  return {
+  const item = {
     id: '11111111-1111-4111-8111-111111111111',
     mrn: 'MRN-100001',
     first_name: 'Maria',
     last_name: 'Alvarez',
     date_of_birth: '1972-03-14',
     age: 54,
-    status: 'active',
+    status: 'active' as const,
     last_visit: '2026-10-01',
     ...overrides,
   }
+  // The API derives `name` from the two parts, so the fixture does too.
+  return { ...item, name: overrides.name ?? `${item.first_name} ${item.last_name}` }
 }
 
 export function page(items: PatientListItem[], total = items.length): PagePatientListItem {

@@ -6,6 +6,13 @@ import { formatDateTime } from '@/lib/format'
 
 import { summaryQuery } from '../queries'
 
+/**
+ * The narrative part of the patient's summary.
+ *
+ * The API also returns an overview sentence with the name, age, blood type and
+ * allergies. This page already shows those in the identity band directly above,
+ * so only the narrative is shown here.
+ */
 export function SummarySection({ patientId }: { patientId: string }) {
   const query = useQuery(summaryQuery(patientId))
 
@@ -16,7 +23,11 @@ export function SummarySection({ patientId }: { patientId: string }) {
       </h2>
 
       {query.isPending && (
-        <div className="mt-3 flex flex-col gap-2" aria-busy="true" aria-label="Loading summary">
+        <div
+          className="delayed-appear mt-3 flex flex-col gap-2"
+          aria-busy="true"
+          aria-label="Loading summary"
+        >
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-11/12" />
           <Skeleton className="h-4 w-3/4" />
@@ -34,13 +45,12 @@ export function SummarySection({ patientId }: { patientId: string }) {
       )}
 
       {query.isSuccess && (
-        <div className="mt-2 flex max-w-prose flex-col gap-3 leading-relaxed">
-          <p>{query.data.overview}</p>
-          <p>{query.data.narrative}</p>
+        <div className="mt-3 flex max-w-prose flex-col gap-3">
+          <p className="leading-relaxed">{query.data.narrative}</p>
           <p className="text-xs text-muted-foreground">
             {query.data.narrative_source === 'llm'
-              ? 'The second paragraph was written by an AI model from the notes below. Check it against the notes before relying on it.'
-              : 'Built from the patient record and the first sentence of each recent note.'}{' '}
+              ? 'Written by an AI model from the notes below. Check it against the notes before you rely on it.'
+              : 'Built from the notes below: the first sentence of each, and the latest note in full.'}{' '}
             Generated {formatDateTime(query.data.generated_at)}.
           </p>
         </div>

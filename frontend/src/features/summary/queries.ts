@@ -9,7 +9,11 @@ export function summaryQuery(patientId: string) {
     queryFn: ({ signal }) =>
       unwrap(
         api.GET('/patients/{patient_id}/summary', {
-          params: { path: { patient_id: patientId } },
+          params: {
+            path: { patient_id: patientId },
+            // Dates in the summary text then match the note list beside it.
+            query: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+          },
           signal,
         }),
       ),

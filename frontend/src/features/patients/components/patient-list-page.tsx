@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 
 import type { PatientSort } from '@/api/schema'
 import { QueryError } from '@/components/query-error'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
+import { buttonLinkClass } from '@/lib/button-link'
 import { pluralize } from '@/lib/format'
 
 import { PAGE_SIZE, patientListQuery } from '../queries'
@@ -51,104 +51,105 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
     [sort, order, changeFilters],
   )
 
+  // A page number past the end (an old link, or the last row of a page was
+  // deleted) has no rows but is not "no patients". Go to the last real page.
+  const isPastLastPage =
+    query.isSuccess && query.data.items.length === 0 && query.data.total > 0 && search.page > 1
+  const lastPage = query.data?.pages ?? 1
+  useEffect(() => {
+    if (isPastLastPage) onSearchChange({ page: lastPage })
+  }, [isPastLastPage, lastPage, onSearchChange])
+
+  const isLoading = query.isPending || isPastLastPage
+
+  // Memoized, because a new element on every render would defeat the table's memo.
+  const emptyState = useMemo(
+    () => (
+      <EmptyList
+        isFiltered={isFiltered}
+        onClear={() => changeFilters({ q: '', status: patientSearchDefaults.status })}
+      />
+    ),
+    [isFiltered, changeFilters],
+  )
+
+  let summary: string | undefined
+  if (query.isSuccess) {
+    const { total } = query.data
+    const verb = total === 1 ? 'matches' : 'match'
+    summary = isFiltered ? `${pluralize(total, 'patient')} ${verb}` : pluralize(total, 'patient')
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Patients</h1>
-        {query.isSuccess && (
-          <p className="tabular text-sm text-muted-foreground" aria-live="polite">
-            {pluralize(query.data.total, 'patient')}
-            {isFiltered && ' match'}
-          </p>
-        )}
-      </div>
+      {/* The header's breadcrumb names this page, so the title is for screen readers only. */}
+      <h1 className="sr-only">Patients</h1>
 
-      <PatientListToolbar search={search} onSearchChange={changeFilters} />
+      <PatientListToolbar
+        search={search}
+        onSearchChange={changeFilters}
+        summary={summary}
+        onClear={
+          isFiltered
+            ? () => changeFilters({ q: '', status: patientSearchDefaults.status })
+            : undefined
+        }
+      />
 
-      {query.isPending && <ListSkeleton />}
-
-      {query.isError && (
+      {query.isError ? (
         <QueryError
           title="The patient list didn't load"
           error={query.error}
           onRetry={() => void query.refetch()}
         />
-      )}
-
-      {query.isSuccess && query.data.items.length === 0 && (
-        <EmptyList
-          isFiltered={isFiltered}
-          onClear={() => changeFilters({ q: '', status: patientSearchDefaults.status })}
-        />
+      ) : (
+        // Dimmed while the next result loads, so stale rows aren't mistaken for the answer.
+        <div
+          className={cn('transition-opacity duration-150', query.isPlaceholderData && 'opacity-60')}
+          aria-busy={isLoading || query.isPlaceholderData}
+          aria-label={isLoading ? 'Loading patients' : undefined}
+        >
+          <PatientTable
+            patients={isLoading ? null : (query.data?.items ?? null)}
+            sort={search.sort}
+            order={search.order}
+            onSortChange={changeSort}
+            emptyState={emptyState}
+          />
+        </div>
       )}
 
       {query.isSuccess && query.data.items.length > 0 && (
-        <>
-          {/* Dimmed while the next result loads, so stale rows aren't mistaken for the answer. */}
-          <div
-            className={cn('transition-opacity', query.isPlaceholderData && 'opacity-60')}
-            aria-busy={query.isPlaceholderData}
-          >
-            <PatientTable
-              patients={query.data.items}
-              sort={search.sort}
-              order={search.order}
-              onSortChange={changeSort}
-            />
-          </div>
-          <ListPagination
-            page={query.data.page}
-            pages={query.data.pages}
-            total={query.data.total}
-            pageSize={PAGE_SIZE}
-            onPageChange={(page) => onSearchChange({ page })}
-          />
-        </>
+        <ListPagination
+          page={query.data.page}
+          pages={query.data.pages}
+          total={query.data.total}
+          pageSize={PAGE_SIZE}
+          onPageChange={(page) => onSearchChange({ page })}
+        />
       )}
-    </div>
-  )
-}
-
-function ListSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-px overflow-hidden rounded-lg border bg-card"
-      aria-busy="true"
-      aria-label="Loading patients"
-    >
-      {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="flex items-center gap-4 border-b px-4 py-3 last:border-b-0">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-3 w-24" />
-          </div>
-          <Skeleton className="hidden h-4 w-28 md:block" />
-          <Skeleton className="hidden h-4 w-24 md:block" />
-          <Skeleton className="h-6 w-16" />
-        </div>
-      ))}
     </div>
   )
 }
 
 function EmptyList({ isFiltered, onClear }: { isFiltered: boolean; onClear: () => void }) {
   return (
-    <div className="rounded-lg border border-dashed bg-card px-4 py-12 text-center">
+    <div className="px-4 py-14 text-center">
       {isFiltered ? (
         <>
-          <h2 className="font-semibold">No patients match</h2>
+          <h2 className="text-base font-bold">No patients match</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Check the spelling, or search by record number.
           </p>
-          <Button variant="outline" size="lg" className="mt-4" onClick={onClear}>
+          <Button variant="outline" className="mt-4" onClick={onClear}>
             Clear search and filters
           </Button>
         </>
       ) : (
         <>
-          <h2 className="font-semibold">No patients yet</h2>
+          <h2 className="text-base font-bold">No patients yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">Add the first patient to start.</p>
-          <Link to="/patients/new" className={cn(buttonVariants({ size: 'lg' }), 'mt-4')}>
+          <Link to="/patients/new" className={buttonLinkClass(undefined, 'mt-4')}>
             Add patient
           </Link>
         </>

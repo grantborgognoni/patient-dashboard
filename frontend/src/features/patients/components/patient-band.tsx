@@ -1,56 +1,88 @@
-import type { PatientRead } from '@/api/schema'
-import { formatDate, fullName } from '@/lib/format'
+import { cn } from 'cn'
+import type { ReactNode } from 'react'
 
+import type { PatientRead } from '@/api/schema'
+import { CopyButton } from '@/components/copy-button'
+import { formatDate, formatRelativeDate } from '@/lib/format'
+
+import { PatientAvatar } from './patient-avatar'
 import { StatusBadge } from './status-badge'
+
+interface PatientBandProps {
+  patient: PatientRead
+  /** Buttons that act on this patient, shown at the end of the name row. */
+  actions?: ReactNode
+}
 
 /**
  * The identity strip at the top of a patient's page, modeled on a hospital
  * wristband: who this is, how to confirm it, and what must not be missed.
- * Allergies sit here in the alert color so they stay in view above every
- * section, the way a red allergy band stays on the wrist.
+ *
+ * The allergy cell closes the strip in the alert color, the way a red allergy
+ * band sits on the wrist, so it stays in view above every section.
  */
-export function PatientBand({ patient }: { patient: PatientRead }) {
+export function PatientBand({ patient, actions }: PatientBandProps) {
+  const hasAllergies = patient.allergies.length > 0
   return (
     <section aria-label="Patient identity" className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-4 sm:p-5">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{fullName(patient)}</h1>
-          <p className="tabular mt-0.5 text-sm text-muted-foreground">{patient.mrn}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
+        <PatientAvatar patient={patient} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-2xl leading-tight font-bold tracking-tight">{patient.name}</h1>
+            <StatusBadge status={patient.status} />
+          </div>
+          <p className="group tabular mt-0.5 flex items-center gap-1 text-sm whitespace-nowrap">
+            {patient.mrn}
+            <CopyButton value={patient.mrn} label="record number" />
+          </p>
         </div>
-        <StatusBadge status={patient.status} className="mt-1" />
+        {/* On a phone the buttons take their own row, so they never squeeze the name. */}
+        {actions && <div className="flex gap-2 max-sm:basis-full">{actions}</div>}
       </div>
 
-      <dl className="tabular grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-4">
-        <BandCell label="Age" value={String(patient.age)} />
-        <BandCell label="Date of birth" value={formatDate(patient.date_of_birth)} />
-        <BandCell label="Blood type" value={patient.blood_type ?? 'Unknown'} />
+      <dl className="tabular grid grid-cols-2 gap-px border-t bg-border lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,2fr)]">
+        <BandCell label="Age">{patient.age}</BandCell>
+        <BandCell label="Date of birth">{formatDate(patient.date_of_birth)}</BandCell>
+        <BandCell label="Blood type">{patient.blood_type ?? 'Unknown'}</BandCell>
         <BandCell
           label="Last visit"
-          value={patient.last_visit ? formatDate(patient.last_visit) : 'Never seen'}
-        />
+          detail={
+            patient.last_visit ? formatRelativeDate(patient.last_visit).toLowerCase() : undefined
+          }
+        >
+          {patient.last_visit ? formatDate(patient.last_visit) : 'Never seen'}
+        </BandCell>
+        <BandCell
+          label="Allergies"
+          className={cn(
+            'col-span-2 lg:col-span-1',
+            hasAllergies && 'bg-critical-surface text-critical [&>dt]:text-critical',
+          )}
+        >
+          {hasAllergies ? patient.allergies.join(', ') : 'None on record'}
+        </BandCell>
       </dl>
-
-      <div
-        className={
-          patient.allergies.length > 0
-            ? 'border-t border-critical/30 bg-critical-surface px-4 py-2.5 text-critical sm:px-5'
-            : 'border-t px-4 py-2.5 text-muted-foreground sm:px-5'
-        }
-      >
-        <span className="text-sm font-semibold">Allergies: </span>
-        <span className="text-sm">
-          {patient.allergies.length > 0 ? patient.allergies.join(', ') : 'none on record'}
-        </span>
-      </div>
     </section>
   )
 }
 
-function BandCell({ label, value }: { label: string; value: string }) {
+interface BandCellProps {
+  label: string
+  /** A short qualifier shown after the label, such as "6 days ago". */
+  detail?: string
+  className?: string
+  children: ReactNode
+}
+
+function BandCell({ label, detail, className, children }: BandCellProps) {
   return (
-    <div className="bg-card px-4 py-2.5 sm:px-5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-semibold">{value}</dd>
+    <div className={cn('bg-muted px-4 py-3 sm:px-5', className)}>
+      <dt className="text-xs whitespace-nowrap text-muted-foreground">
+        {label}
+        {detail && <span>, {detail}</span>}
+      </dt>
+      <dd className="mt-0.5 text-sm font-semibold">{children}</dd>
     </div>
   )
 }

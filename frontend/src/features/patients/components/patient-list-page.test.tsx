@@ -63,7 +63,7 @@ describe('patient list', () => {
 
     expect(await screen.findByText("The patient list didn't load")).toBeInTheDocument()
     expect(screen.getByText('Reference: test-request-id')).toBeInTheDocument()
-    expect(screen.queryByText('No patients yet')).not.toBeInTheDocument()
+    expect(screen.queryAllByText('No patients yet')).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
@@ -156,11 +156,59 @@ describe('patient list', () => {
 
     const { user } = renderApp('/patients?q=zzz')
 
-    expect(await screen.findByText('No patients match')).toBeInTheDocument()
+    expect(await (await table()).findByText('No patients match')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Clear search and filters' }))
+    await user.click((await table()).getByRole('button', { name: 'Clear search and filters' }))
 
     expect(await (await table()).findByRole('link', { name: 'Maria Alvarez' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
+
+  it('counts one match in the singular, and clears the filters from the toolbar', async () => {
+    mockApi({
+      'GET /patients': ({ url }) =>
+        json(url.searchParams.has('q') ? page([john]) : page([maria, john])),
+      'GET /patients/stats': () => json(stats),
+    })
+
+    const { user, router } = renderApp('/patients?q=smith')
+
+    expect(await screen.findByText('1 patient matches')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(await screen.findByText('2 patients')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument()
+  })
+
+  it('goes to the last page when the URL asks for a page past the end', async () => {
+    mockApi({
+      'GET /patients': ({ url }) =>
+        json({
+          ...page(url.searchParams.get('page') === '3' ? [maria] : [], 45),
+          page: Number(url.searchParams.get('page')),
+        }),
+      'GET /patients/stats': () => json(stats),
+    })
+
+    const { router } = renderApp('/patients?page=9')
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ page: 3 }))
+    expect(await (await table()).findByRole('link', { name: 'Maria Alvarez' })).toBeInTheDocument()
+    expect(screen.queryAllByText('No patients yet')).toHaveLength(0)
+  })
+
+  it('focuses the search box when the person presses "/"', async () => {
+    mockApi({
+      'GET /patients': () => json(page([maria])),
+      'GET /patients/stats': () => json(stats),
+    })
+    const { user } = renderApp('/patients')
+    await (await table()).findByRole('link', { name: 'Maria Alvarez' })
+
+    await user.keyboard('/')
+
+    expect(screen.getByRole('searchbox')).toHaveFocus()
     expect(screen.getByRole('searchbox')).toHaveValue('')
   })
 
@@ -172,6 +220,6 @@ describe('patient list', () => {
 
     renderApp('/patients')
 
-    expect(await screen.findByText('No patients yet')).toBeInTheDocument()
+    expect(await (await table()).findByText('No patients yet')).toBeInTheDocument()
   })
 })

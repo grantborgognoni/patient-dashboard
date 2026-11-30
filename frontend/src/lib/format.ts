@@ -39,10 +39,28 @@ export function nowForDateTimeInput(): string {
   return `${todayIsoDate()}T${hours}:${minutes}`
 }
 
-export function fullName(person: { first_name: string; last_name: string }): string {
-  return `${person.first_name} ${person.last_name}`
-}
-
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? singular : plural}`
+}
+
+const relativeFormat = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' })
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A calendar date relative to today: "today", "yesterday", "6 days ago",
+ * "3 weeks ago", "2 years ago".
+ */
+export function formatRelativeDate(isoDate: string, today: string = todayIsoDate()): string {
+  const days = Math.round(
+    (Date.parse(`${isoDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS,
+  )
+  if (Number.isNaN(days)) return isoDate
+  const distance = Math.abs(days)
+  let text: string
+  if (distance < 14) text = relativeFormat.format(days, 'day')
+  else if (distance < 60) text = relativeFormat.format(Math.round(days / 7), 'week')
+  else if (distance < 365) text = relativeFormat.format(Math.round(days / 30), 'month')
+  else text = relativeFormat.format(Math.round(days / 365), 'year')
+  // It stands alone in a column or a cell, so it starts with a capital.
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

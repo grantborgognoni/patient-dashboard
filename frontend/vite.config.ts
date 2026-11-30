@@ -34,9 +34,11 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Behind UTC on purpose. A date-only string parsed carelessly shows the
+    // previous day here, so the date tests can fail for the right reason.
+    env: { TZ: 'America/Los_Angeles' },
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    exclude: ['e2e/**', 'node_modules/**'],
   },
 })

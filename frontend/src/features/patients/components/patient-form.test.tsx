@@ -11,9 +11,9 @@ const base = {
 }
 
 async function fillRequiredFields(user: ReturnType<typeof renderApp>['user']) {
-  await user.type(await screen.findByLabelText('First name'), 'Maria')
-  await user.type(screen.getByLabelText('Last name'), 'Alvarez')
-  await user.type(screen.getByLabelText('Date of birth'), '1972-03-14')
+  await user.type(await screen.findByLabelText(/^First name/), 'Maria')
+  await user.type(screen.getByLabelText(/^Last name/), 'Alvarez')
+  await user.type(screen.getByLabelText(/^Date of birth/), '1972-03-14')
 }
 
 function submitButton() {
@@ -32,8 +32,8 @@ describe('patient form', () => {
     expect(screen.getByText('Enter a last name.')).toBeInTheDocument()
     expect(screen.getByText('Enter a date of birth.')).toBeInTheDocument()
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument()
-    expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('First name')).toHaveFocus()
+    expect(screen.getByLabelText(/^First name/)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/^First name/)).toHaveFocus()
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
   })
 
@@ -106,6 +106,93 @@ describe('patient form', () => {
     expect(screen.getByLabelText('Phone')).toHaveFocus()
   })
 
+  it('shows a server rule about the whole record above the buttons', async () => {
+    mockApi({
+      ...base,
+      'POST /patients': () =>
+        apiError(422, 'VALIDATION_ERROR', 'The request has invalid fields.', [
+          { field: 'request', message: "Last visit can't be before the date of birth." },
+        ]),
+    })
+    const { user } = renderApp('/patients/new')
+
+    await fillRequiredFields(user)
+    await user.click(submitButton())
+
+    expect(
+      await screen.findByText("Last visit can't be before the date of birth."),
+    ).toBeInTheDocument()
+  })
+
+  it('sends the status and blood type chosen from the selects', async () => {
+    const created = patient()
+    const calls = mockApi({
+      ...base,
+      'POST /patients': () => json(created, 201),
+      [`GET /patients/${created.id}/notes`]: () => json([]),
+      [`GET /patients/${created.id}/summary`]: () =>
+        json({ overview: 'Overview.', narrative: 'Narrative.', narrative_source: 'template' }),
+    })
+    const { user } = renderApp('/patients/new')
+    await fillRequiredFields(user)
+
+    await user.click(screen.getByRole('combobox', { name: 'Status' }))
+    await user.click(await screen.findByRole('option', { name: 'Critical' }))
+    await user.click(screen.getByRole('combobox', { name: 'Blood type' }))
+    await user.click(await screen.findByRole('option', { name: 'AB-' }))
+    await user.click(submitButton())
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true))
+    expect(calls.find((call) => call.method === 'POST')!.body).toMatchObject({
+      status: 'critical',
+      blood_type: 'AB-',
+    })
+  })
+
+  it('asks before it discards typed changes, and keeps them on request', async () => {
+    mockApi(base)
+    const { user, router } = renderApp('/patients/new')
+    await user.type(await screen.findByLabelText(/^First name/), 'Maria')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Discard your changes?')
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(router.state.location.pathname).toBe('/patients/new')
+    expect(screen.getByLabelText(/^First name/)).toHaveValue('Maria')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+  })
+
+  it('leaves an untouched form without asking', async () => {
+    mockApi(base)
+    const { user, router } = renderApp('/patients/new')
+    await screen.findByLabelText(/^First name/)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patients'))
+  })
+
+  it('takes two Backspaces to remove an allergy, and says when one is a duplicate', async () => {
+    mockApi(base)
+    const { user } = renderApp('/patients/new')
+    const allergies = await screen.findByLabelText('Allergies')
+
+    await user.type(allergies, 'Latex{Enter}latex{Enter}')
+    expect(screen.getByText('latex is already added.')).toBeInTheDocument()
+
+    await user.type(allergies, '{Backspace}')
+    expect(screen.getByText('Press Backspace again to remove Latex.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Latex' })).toBeInTheDocument()
+
+    await user.type(allergies, '{Backspace}')
+    expect(screen.queryByRole('button', { name: 'Remove Latex' })).not.toBeInTheDocument()
+  })
+
   it('keeps what was typed when the network is down, and says what happened', async () => {
     mockApi(base)
     const { user } = renderApp('/patients/new')
@@ -118,7 +205,7 @@ describe('patient form', () => {
     expect(
       screen.getByText("Can't reach the server. Check your connection and try again."),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('First name')).toHaveValue('Maria')
+    expect(screen.getByLabelText(/^First name/)).toHaveValue('Maria')
     expect(submitButton()).toBeEnabled()
   })
 
@@ -134,9 +221,9 @@ describe('patient form', () => {
     })
     const { user, router } = renderApp(`/patients/${existing.id}/edit`)
 
-    const lastName = await screen.findByLabelText('Last name')
+    const lastName = await screen.findByLabelText(/^Last name/)
     expect(lastName).toHaveValue('Alvarez')
-    expect(screen.getByLabelText('Blood type')).toHaveValue('O+')
+    expect(screen.getByRole('combobox', { name: 'Blood type' })).toHaveTextContent('O+')
     expect(screen.getByText('Penicillin')).toBeInTheDocument()
 
     await user.clear(lastName)

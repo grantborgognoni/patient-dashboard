@@ -35,13 +35,11 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Patient status. Each has a text color and a tinted surface. */
+  /* Patient status. Critical also has a tinted surface, for badges and the allergy cell. */
   --color-critical: var(--critical);
   --color-critical-surface: var(--critical-surface);
   --color-active: var(--active);
-  --color-active-surface: var(--active-surface);
   --color-inactive: var(--inactive);
-  --color-inactive-surface: var(--inactive-surface);
 
   /*
    * Chart fills. Separate from the badge colors above: a fill needs more chroma
@@ -52,17 +50,17 @@
   --color-chart-active: var(--chart-active);
   --color-chart-inactive: var(--chart-inactive);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* One radius per level: small marks, controls, cards, dialogs. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 }
 
 :root {
-  --radius: 0.375rem;
+  /* Read by two vendored components. The radius scale above is what the app uses. */
+  --radius: 8px;
 
   --background: #f5f8f7;
   --foreground: #14211f;
@@ -72,7 +70,7 @@
   --popover-foreground: #14211f;
   --primary: #0f5c55;
   --primary-foreground: #f2fbf9;
-  --secondary: #e6edeb;
+  --secondary: #ecf1ef;
   --secondary-foreground: #14211f;
   --muted: #ecf1ef;
   --muted-foreground: #51605c;
@@ -86,9 +84,7 @@
   --critical: #a32a18;
   --critical-surface: #fbe9e5;
   --active: #0f5c55;
-  --active-surface: #dff0ec;
   --inactive: #45409e;
-  --inactive-surface: #eceafa;
 
   --chart-critical: #c8442f;
   --chart-active: #16937f;
@@ -104,11 +100,11 @@
   --popover-foreground: #e3eae8;
   --primary: #5cc2b5;
   --primary-foreground: #06211e;
-  --secondary: #1c2826;
+  --secondary: #1d2a27;
   --secondary-foreground: #e3eae8;
-  --muted: #192422;
+  --muted: #1d2a27;
   --muted-foreground: #9dadaa;
-  --accent: #20302d;
+  --accent: #263a36;
   --accent-foreground: #e3eae8;
   --destructive: #f2836d;
   --border: #27342f;
@@ -118,9 +114,7 @@
   --critical: #f59a87;
   --critical-surface: #3b1b15;
   --active: #6fd0c3;
-  --active-surface: #12302c;
   --inactive: #b5b1f6;
-  --inactive-surface: #24223f;
 
   --chart-critical: #e8705a;
   --chart-active: #2ea897;
@@ -141,6 +135,45 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/*
+ * Initials avatars. The hue comes from the person's name (--avatar-hue), and
+ * lightness and chroma are fixed per theme, so every tint has the same weight
+ * and the same text contrast.
+ */
+.avatar-tint {
+  background-color: oklch(0.93 0.03 var(--avatar-hue));
+  color: oklch(0.38 0.07 var(--avatar-hue));
+}
+.dark .avatar-tint {
+  background-color: oklch(0.31 0.035 var(--avatar-hue));
+  color: oklch(0.88 0.05 var(--avatar-hue));
+}
+
+/*
+ * A loading placeholder waits 150 ms before it shows. A response that arrives
+ * sooner replaces it unseen, so a fast page doesn't flash grey bars.
+ */
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+.delayed-appear {
+  opacity: 0;
+  animation: appear 120ms ease-out 150ms forwards;
+}
+
+/* The status chart draws itself once when it first appears. */
+@keyframes grow-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.animate-grow-in {
+  transform-origin: left;
+  animation: grow-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
