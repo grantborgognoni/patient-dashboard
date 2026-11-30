@@ -1,0 +1,61 @@
+[project]
+name = "patient-dashboard-api"
+version = "0.1.0"
+description = "FastAPI backend for the patient dashboard"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.20,<2",
+    "anthropic>=2.15,<3",
+    "fastapi>=0.165,<1",
+    "psycopg[binary]>=3.3,<4",
+    "pydantic[email]>=2.14,<3",
+    "pydantic-settings>=2.6,<3",
+    "sqlalchemy[asyncio]>=2.1,<2.2",
+    "uvicorn[standard]>=0.55,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "mypy>=1.13",
+    "pytest>=9.2,<10",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # import order
+    "B",   # bugbear: likely bugs
+    "UP",  # modern syntax
+    "SIM", # simplifications
+    "ASYNC", # blocking calls inside async functions
+    "S",   # security checks
+    "RUF",
+]
+ignore = [
+    "B008", # FastAPI's Depends() in argument defaults is the documented pattern
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # assert is the point of a test
+"app/seed/**" = ["S311"] # seeded pseudo-random data, not cryptography
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["alembic/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
