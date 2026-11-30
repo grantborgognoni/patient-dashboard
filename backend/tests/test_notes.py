@@ -1,0 +1,106 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+def test_adds_a_note_with_a_timestamp(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+
+    response = client.post(
+        f"/patients/{patient['id']}/notes",
+        json={"content": "  BP 128/80.  ", "timestamp": "2026-10-01T14:30:00-05:00"},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["content"] == "BP 128/80."
+    assert body["patient_id"] == patient["id"]
+    assert datetime.fromisoformat(body["timestamp"]) == datetime(2026, 10, 1, 19, 30, tzinfo=UTC)
+    assert response.headers["Location"].endswith(f"/notes/{body['id']}")
+
+
+def test_timestamp_defaults_to_the_current_time(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+
+    response = client.post(f"/patients/{patient['id']}/notes", json={"content": "Seen today."})
+
+    written = datetime.fromisoformat(response.json()["timestamp"])
+    assert abs(datetime.now(UTC) - written) < timedelta(seconds=10)
+
+
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        ({"content": "   "}, "content"),
+        ({}, "content"),
+        ({"content": "x" * 10_001}, "content"),
+        ({"content": "ok", "timestamp": "2026-10-01T14:30:00"}, "timestamp"),
+        ({"content": "ok", "timestamp": "2999-01-01T00:00:00Z"}, "timestamp"),
+        ({"content": "ok", "author": "me"}, "author"),
+    ],
+)
+def test_rejects_an_invalid_note(
+    client: TestClient, make_patient: Any, payload: dict[str, Any], field: str
+) -> None:
+    patient = make_patient()
+
+    response = client.post(f"/patients/{patient['id']}/notes", json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["details"][0]["field"] == field
+
+
+def test_lists_notes_newest_first(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+    for day in ("2026-03-01", "2026-09-01", "2026-06-01"):
+        client.post(
+            f"/patients/{patient['id']}/notes",
+            json={"content": f"Visit on {day}.", "timestamp": f"{day}T10:00:00Z"},
+        )
+
+    response = client.get(f"/patients/{patient['id']}/notes")
+
+    assert response.status_code == 200
+    assert [note["content"] for note in response.json()] == [
+        "Visit on 2026-09-01.",
+        "Visit on 2026-06-01.",
+        "Visit on 2026-03-01.",
+    ]
+
+
+def test_notes_for_an_unknown_patient_are_404(client: TestClient) -> None:
+    missing = uuid.uuid4()
+
+    assert client.get(f"/patients/{missing}/notes").status_code == 404
+    response = client.post(f"/patients/{missing}/notes", json={"content": "Hello."})
+    assert response.status_code == 404
+    assert response.json()["code"] == "PATIENT_NOT_FOUND"
+
+
+def test_deletes_a_note(client: TestClient, make_patient: Any) -> None:
+    patient = make_patient()
+    note = client.post(f"/patients/{patient['id']}/notes", json={"content": "Remove me."}).json()
+
+    response = client.delete(f"/patients/{patient['id']}/notes/{note['id']}")
+
+    assert response.status_code == 204
+    assert client.get(f"/patients/{patient['id']}/notes").json() == []
+    again = client.delete(f"/patients/{patient['id']}/notes/{note['id']}")
+    assert again.status_code == 404
+    assert again.json()["code"] == "NOTE_NOT_FOUND"
+
+
+def test_a_note_cannot_be_deleted_through_another_patient(
+    client: TestClient, make_patient: Any
+) -> None:
+    owner = make_patient(first_name="Owner")
+    other = make_patient(first_name="Other")
+    note = client.post(f"/patients/{owner['id']}/notes", json={"content": "Private."}).json()
+
+    response = client.delete(f"/patients/{other['id']}/notes/{note['id']}")
+
+    assert response.status_code == 404
+    assert len(client.get(f"/patients/{owner['id']}/notes").json()) == 1
