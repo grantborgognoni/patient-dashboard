@@ -10,8 +10,6 @@ services:
   backend:
     build:
       target: dev
-    environment:
-      ENVIRONMENT: development
     volumes:
       - ./backend:/app
 
@@ -22,7 +20,7 @@ services:
       # The Vite dev server proxies /api to the backend container.
       API_PROXY_TARGET: http://backend:8000
     ports: !override
-      - "${WEB_PORT:-3000}:5173"
+      - "127.0.0.1:${WEB_PORT:-3000}:5173"
     volumes:
       - ./frontend:/app
       # Keep the image's node_modules. The host's are built for another OS.

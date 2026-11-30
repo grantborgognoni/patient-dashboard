@@ -43,7 +43,7 @@ jobs:
       - name: Lint
         run: uv run ruff check .
       - name: Type check
-        run: uv run mypy app tests
+        run: uv run mypy app tests evals
       - name: Test (also runs the Alembic migration)
         run: uv run pytest
       - name: Check that openapi.json matches the code
