@@ -25,6 +25,8 @@ Run `make check` before you say a change is done. Report the output if it fails.
 - `backend/evals/` holds the summary eval: cases, code checks, the model judge and the last baseline.
 - `frontend/src/features/<feature>/` holds that feature's queries, schemas and components.
 - `frontend/src/routes/` holds one thin file per URL. A route reads the URL and renders a page from `features/`.
+- `frontend/src/shell/` holds the frame around every page: sidebar, breadcrumb header, command palette.
+- `frontend/src/api`, `components`, `hooks` and `lib` are shared. They import nothing from `features`, `shell` or `routes`. A feature imports nothing from `shell` or `routes`. The linter enforces both.
 - `frontend/src/components/ui/` is shadcn/ui code. Add a component with the shadcn CLI. Edit one only to change a design token, such as a control height.
 
 ## Workflows
@@ -34,8 +36,6 @@ Use the skill that matches the work:
 | Work | Skill |
 |---|---|
 | Any feature, fix or refactor | `develop` |
-| A field on the patient record | `add-field` |
-| The summary prompt or what the model receives | `change-summary-prompt` |
 | A finished change, before it is committed | `review` |
 
 ## Rules
@@ -55,21 +55,23 @@ Each rule has its reason. If a rule blocks a good change, say so. Don't work aro
 6. A request schema extends `RequestModel`. The `PUT` schema has no defaults, so an omitted field is rejected and never erased.
 7. Never log a request body, a response body or a query string. They carry patient data. Log IDs, routes and durations.
 8. Never return an exception's message to the client. The middleware logs it and returns a generic `500`.
-9. Never add a field that identifies a person to `NarrativeContext`. It lists everything the language model can receive.
+9. Never add a field that identifies a person to `NarrativeContext`. It lists everything the language model can receive, and `test_the_model_receives_no_identifier_fields` checks the prompt against the fixture's identifiers.
+10. A change to the summary prompt, the model or `NarrativeContext` reruns the eval. `make eval-template` is free. `make eval` calls the model and costs about $0.50, so ask first. Compare the result with `backend/evals/BASELINE.md`, add a case that would fail without the change, and update the baseline in the same commit.
+11. A router calls a repository. Add a `service.py` only when a feature has logic beyond a query, as `summary` does.
 
 ### Frontend
 
-10. Call the backend only through `api` and `unwrap` in `src/api/client.ts`. The linter bans a bare `fetch` elsewhere.
-11. Render three separate states for every query: pending, error and empty. Never write `data ?? []`.
-12. A mutation invalidates every query its change affects, and no more. Keys are in `patientKeys`.
-13. Colors come from the tokens in `src/index.css` (`bg-primary`, `text-critical`). No raw palette classes such as `bg-red-500`.
-14. Buttons and inputs come from `components/ui`. A select is an `OptionSelect`. A link styled as a button uses `buttonLinkClass`. Every control has a visible focus state and an accessible name.
-15. Dates of birth are calendar dates. Format them with `formatDate`, which doesn't shift them across time zones.
+12. Call the backend only through `api` and `unwrap` in `src/api/client.ts`. The linter bans a bare `fetch` elsewhere.
+13. Render three separate states for every query: pending, error and empty. Never write `data ?? []`.
+14. A mutation invalidates every query its change affects, and no more. Keys are in `patientKeys`.
+15. Colors come from the tokens in `src/index.css` (`bg-primary`, `text-critical`). No raw palette classes such as `bg-red-500`.
+16. Buttons and inputs come from `components/ui`. A select is an `OptionSelect`. A link styled as a button uses `buttonLinkClass`. Every control has a visible focus state and an accessible name.
+17. Dates of birth are calendar dates. Format them with `formatDate`, which doesn't shift them across time zones.
 
 ### Tests
 
-16. A backend change needs a test that calls the endpoint and checks the status, the body and the error envelope.
-17. A frontend change to a page needs a test through `renderApp`, with the network stubbed by `mockApi`.
+18. A backend change needs a test that calls the endpoint and checks the status, the body and the error envelope.
+19. A frontend change to a page needs a test through `renderApp`, with the network stubbed by `mockApi`.
 
 ## Traps
 

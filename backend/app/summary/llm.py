@@ -8,6 +8,8 @@ from app.summary.narrative import NarrativeContext, format_date
 logger = logging.getLogger("app.summary.llm")
 
 MODEL = "claude-opus-5-5"
+# A ceiling, not a target. The model's reasoning counts against it, and a low cap
+# cuts the answer off mid-sentence. A summary uses about 300 tokens.
 MAX_TOKENS = 16_000
 # The SDK retries a timeout, so the worst case is TIMEOUT_SECONDS x (MAX_RETRIES + 1).
 TIMEOUT_SECONDS = 20.0

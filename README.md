@@ -27,15 +27,26 @@ docker compose up --build
 
 The first start runs the database migration and seeds 150 synthetic patients with about 600 notes. To start again from an empty database, run `docker compose down --volumes`. If a port is taken, change `WEB_PORT`, `API_PORT` or `DB_PORT` in `.env`.
 
+## Find your way around
+
+| If you want | Go to |
+|---|---|
+| The brief as a checklist, with the file that meets each line | [docs/requirements.md](docs/requirements.md) |
+| Every decision, its reason, and what was rejected | [docs/decisions.md](docs/decisions.md): [across the stack](docs/decisions.md#across-the-stack), [backend](docs/decisions.md#backend), [frontend](docs/decisions.md#frontend), [product](docs/decisions.md#product) |
+| The summary eval and its results | [backend/evals/BASELINE.md](backend/evals/BASELINE.md), cases in [summary_cases.md](backend/evals/summary_cases.md) |
+| The backend | [backend/app/](backend/app/), tests in [backend/tests/](backend/tests/) |
+| The frontend | [frontend/src/](frontend/src/) |
+| The rules a coding agent works under here | [CLAUDE.md](CLAUDE.md), review workflow in [.claude/skills/review/](.claude/skills/review/SKILL.md) |
+
 ## What to look at first
 
 Five decisions shape the rest. Each has the file where you can see it.
 
-1. **One API contract, generated.** FastAPI's OpenAPI spec produces the frontend's types, and CI fails when either side drifts. See `openapi.json` and `frontend/src/api/schema.ts`.
-2. **`PUT` can't erase data by omission.** Every field is required on update, so a client that forgets `allergies` gets a `422`. See `backend/app/patients/schemas.py`.
-3. **Code writes the facts, a model writes only the narrative.** The summary's name, age, blood type and allergies come straight from the database. A language model is optional, receives no identifier fields, and falls back to a template. An eval with 16 synthetic charts guards it. See `backend/app/summary/` and `backend/evals/`.
-4. **Patient data stays out of the logs.** Request logs leave out query strings and bodies, and database errors hide their values. See `backend/app/core/middleware.py` and `backend/tests/test_requests.py`.
-5. **List state lives in the URL.** Search, filters, sort and page are validated URL parameters, so a view is a link and Back works. Search is debounced and cancels stale requests. See `search.ts`, `queries.ts` and `components/patient-list-toolbar.tsx` in `frontend/src/features/patients/`.
+1. **One API contract, generated.** FastAPI's OpenAPI spec produces the frontend's types, and CI fails when either side drifts. See [openapi.json](openapi.json) and [schema.ts](frontend/src/api/schema.ts).
+2. **`PUT` can't erase data by omission.** Every field is required on update, so a client that forgets `allergies` gets a `422`. See [patients/schemas.py](backend/app/patients/schemas.py).
+3. **Code writes the facts, a model writes only the narrative.** The summary's name, age, blood type and allergies come straight from the database. A language model is optional, receives no identifier fields, and falls back to a template. An eval with 16 synthetic charts guards it. See [backend/app/summary/](backend/app/summary/) and [backend/evals/](backend/evals/).
+4. **Patient data stays out of the logs.** Request logs leave out query strings and bodies, database errors hide their values, and the nginx proxy logs paths without query strings. CI sends a search and fails if the term reaches any log. See [middleware.py](backend/app/core/middleware.py), [test_requests.py](backend/tests/test_requests.py) and [nginx.conf](frontend/nginx.conf).
+5. **List state lives in the URL.** Search, filters, sort and page are validated URL parameters, so a view is a link and Back works. Search is debounced and cancels stale requests. See [search.ts](frontend/src/features/patients/search.ts), [queries.ts](frontend/src/features/patients/queries.ts) and [patient-list-toolbar.tsx](frontend/src/features/patients/components/patient-list-toolbar.tsx).
 
 All decisions, with reasons and rejected options: [docs/decisions.md](docs/decisions.md).
 
@@ -59,40 +70,43 @@ flowchart LR
     api -.->|"notes only, no identifier fields"| model
 ```
 
-The API contract flows one way, and CI checks each arrow:
-
-```mermaid
-flowchart LR
-    schemas["Pydantic schemas<br/>backend/app/*/schemas.py"] -->|"make api-types"| spec["openapi.json"]
-    spec -->|"openapi-typescript"| types["src/api/schema.ts"]
-    types --> client["Typed client<br/>src/api/client.ts"]
-    client --> ui["Queries, forms, pages"]
-```
+The API contract flows one way: Pydantic schemas produce `openapi.json`, which produces the frontend's types in `src/api/schema.ts`. `make api-types` regenerates both, and CI fails when either is stale.
 
 Both sides are organized by feature (`patients`, `notes`, `summary`), not by layer, so a change touches one folder on each side.
 
+The frontend has three layers and one import direction, enforced by lint: shared code (`api`, `components`, `hooks`, `lib`) imports nothing above it, `features` import shared code, and `shell` and `routes` compose features.
+
+### How this grows
+
+The brief says the app will grow to more user types, complex workflows and real-time features. Each has a place in this structure:
+
+| Growth | Where it lands |
+|---|---|
+| More user types | A new `backend/app/auth/` feature with a FastAPI dependency that every router takes, next to `PatientDep`. On the frontend, a guard in `routes/__root.tsx`. The error envelope already has room for `401` and `403` codes. |
+| Complex workflows | A workflow is a new feature folder on each side. Long-running work moves out of the request into a durable workflow engine, and the API only starts it and reads its state. The summary's model call is the first candidate. |
+| Real-time | The server pushes an event that names what changed. The client turns it into a `queryClient.invalidateQueries` call with the keys in `patientKeys`. No component changes, because components already read from the query cache. |
+
 ## Where things are
 
-| To see | Open |
-|---|---|
-| The schema, with the reason for each column | `backend/app/patients/models.py`, `backend/alembic/versions/` |
-| Search, sort and pagination | `backend/app/patients/repository.py` |
-| Server-side validation | `backend/app/patients/schemas.py`, `backend/app/notes/schemas.py` |
-| The error envelope and status codes | `backend/app/core/errors.py` |
-| Request logging | `backend/app/core/middleware.py` |
-| The summary: template, model and fallback | `backend/app/summary/` |
-| The summary eval: cases, code checks, model judge | `backend/evals/`, results in `backend/evals/BASELINE.md` |
-| Seed data | `backend/app/seed/` |
-| API tests | `backend/tests/` |
-| The one fetch client and error type | `frontend/src/api/client.ts` |
-| URL state and the non-blocking search | `frontend/src/features/patients/search.ts`, `queries.ts`, `components/patient-list-toolbar.tsx` |
-| Loading, failed and empty states | `frontend/src/features/patients/components/patient-list-page.tsx`, `patient-table.tsx` |
-| The form, the unsaved-changes guard and server error mapping | `frontend/src/features/patients/form-schema.ts`, `components/patient-form.tsx` |
-| Notes and the summary view | `frontend/src/features/notes/`, `frontend/src/features/summary/` |
-| Sidebar, breadcrumb header, command palette and the phone drawer | `frontend/src/components/layout/` |
-| Routes, including the 404 | `frontend/src/routes/`, `frontend/src/components/not-found.tsx` |
-| Component tests | `frontend/src/**/*.test.tsx`, `frontend/src/test/` |
-| Containers and CI | `docker-compose.yml`, `docker-compose.dev.yml`, `.github/workflows/ci.yml` |
+[docs/requirements.md](docs/requirements.md) is the brief, line by line, with a checkbox and the file that meets each line. The layout in one view:
+
+```
+backend/app/
+  core/        Config, database session, error envelope, request logging
+  patients/    Model, schemas, queries, routes
+  notes/       The same four files
+  summary/     Template writer, optional model writer, fallback
+  seed/        Synthetic data
+backend/evals/ The summary eval
+backend/tests/ API tests, run against Postgres
+frontend/src/
+  api/         Generated types and the one fetch client
+  features/    patients, notes, summary, dashboard: queries and components
+  shell/       Sidebar, breadcrumb header, command palette
+  routes/      One thin file per URL
+  components/  Shared pieces, and shadcn/ui in ui/
+openapi.json   The API contract
+```
 
 ## API
 
@@ -123,32 +137,27 @@ Every error has one shape. Clients branch on `code`. The `request_id` is also in
 
 ## Evaluating the summary
 
-The narrative is the one output a language model writes, so it has an eval. Sixteen synthetic charts cover routine follow-ups, a last note that is urgent, sparse and long charts, a prompt injection typed into a note, a name typed into a note, and clinical shorthand.
-
-Each summary is graded by four code checks and a model judge:
-
-- **Code checks:** every number appears in the notes, the latest note's key fact is mentioned, no forbidden term appears (an unstated diagnosis, injected text, a name), and it is one paragraph of prose.
-- **Judge:** a different model answers two questions: is every statement supported by the notes, and does the summary say where things stand now. The judge is itself tested first on five summaries with known answers.
+The narrative is the one output a language model writes, so it has an eval. Sixteen synthetic charts cover routine follow-ups, an urgent last note, a prompt injection typed into a note, a name typed into a note, and clinical shorthand. Four code checks and a judge, which is a different model from the writer, grade each summary. The judge is tested first on summaries with known answers.
 
 | Writer | Result |
 |---|---|
 | Model (`claude-opus-5-5`), 3 runs per case | 48 of 48 runs pass all six checks |
 | Template, code checks only | 13 of 16 cases pass |
 
-Building the eval improved the template twice before any model call: it now tells the latest note in full, and it no longer cuts a sentence at "Mr.". Details are in [backend/evals/BASELINE.md](backend/evals/BASELINE.md). `make eval-template` is free. `make eval` needs a key and costs about $0.50.
+Building it fixed two template bugs before any model call. Details: [backend/evals/BASELINE.md](backend/evals/BASELINE.md). `make eval-template` is free. `make eval` needs a key and costs about $0.50.
 
 ## Scope
 
-Parts 1 to 5 of the brief are complete. [docs/requirements.md](docs/requirements.md) lists every requirement with its status and the file that meets it.
+Parts 1 to 5 of the brief are complete. [docs/requirements.md](docs/requirements.md) is the brief itself as a checklist.
 
-The brief asks for one or two stretch goals. The two chosen on purpose:
+The brief asks for one or two individual stretch features. The two chosen:
 
-- **Advanced backend.** Sort and filter parameters on the list, request logging middleware, and Alembic migrations.
-- **Testing and quality.** 104 backend tests that run against Postgres, and 44 component tests that run the real router and API client.
+- **Unit tests for API endpoints.** 104 backend tests run against a real Postgres built from the migration.
+- **Request logging middleware.** One structured line per request, written so a patient's name can't reach the log.
 
-A few others came with the design and cost little: one chunk per route from the router plugin, light and dark themes from the token setup, a status chart on the dashboard, CI, and hot reload in Docker (`make dev`).
+This submission includes more than two. The brief also says to complete as many stretch goals as possible within the timeframe, and the build took about two hours. The checklist marks each extra as needed by a core task (sort and filter, Alembic, component tests) or as something that came with the design (route chunks, themes, the status chart, CI, hot reload).
 
-Skipped on purpose: list virtualization, because server pagination never puts more than 20 rows on the page, and browser end-to-end tests, where CI's smoke test of the Docker stack covers the wiring for now.
+Skipped on purpose: list virtualization, because server pagination never puts more than 20 rows on the page, and browser end-to-end tests.
 
 ## Develop
 
@@ -184,6 +193,8 @@ A take-home names some production concerns without building them:
 
 ## How this was built
 
-Built with Claude Code as a pair programmer, under the rules in `CLAUDE.md`.
+Built in about two hours in one sitting, with Claude Code writing most of the code under the rules in [CLAUDE.md](CLAUDE.md). My part was the direction: questioning the library and structure choices, setting the scope, asking for the eval and the independent reviews, and deciding what to cut.
 
-The part worth describing is the review loop in `.claude/skills/review/`. After the checks were green, independent reviewers ran in parallel, each in a fresh context with one job: audit the build against the brief, hunt for defects, critique the interface, and audit the repo's structure. A finding was fixed only after it was reproduced. Two rounds of that loop caught what the test suite had missed, including three confirmed bugs: database errors wrote query values to the log, a NUL character in a text field returned a `500`, and check constraints were created with a doubled name prefix. Each now has a test.
+The part worth describing is the review loop in [.claude/skills/review/](.claude/skills/review/SKILL.md). After the checks were green, independent reviewers ran in parallel, each in a fresh context with one job: audit the build against the brief, hunt for defects, critique the interface, and audit the repo's structure. A finding was fixed only after it was reproduced. Two rounds of that loop caught what the test suite had missed, including three confirmed bugs: database errors wrote query values to the log, a NUL character in a text field returned a `500`, and check constraints were created with a doubled name prefix. Each now has a test.
+
+The commits were made in batches after the work, so the history is a logical outline of the build, not a timeline of it.

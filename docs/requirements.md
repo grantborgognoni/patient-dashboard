@@ -1,87 +1,242 @@
 # Requirements
 
-The brief, restated as a checklist. Each line has its status and the file that meets it. Update this file in the same change as the code it describes.
+This is the take-home brief, reproduced exactly, as a checklist. Each line from the brief has a checkbox. The bullet under it says where the work is. A box left empty is a line this submission skipped, with the reason.
 
-The brief also asks for a public repository, a README with instructions to run locally, and a working `docker-compose.yml`. It grades technical decisions, code quality, API design and error handling, documentation, correctness, and how well the requirements were understood. The decisions are in [decisions.md](decisions.md).
+# Full Stack: Take Home
 
-## Part 1: Foundation
+# **Healthcare Dashboard**
 
-| Requirement | Status | Where |
-|---|---|---|
-| React project on Vite, in TypeScript | Done | `frontend/vite.config.ts`, `frontend/tsconfig.app.json` |
-| UI component library | Done | shadcn/ui on Base UI, `frontend/src/components/ui/` |
-| State management | Done | TanStack Query for server state, the URL for list state, `frontend/src/features/patients/queries.ts`, `search.ts` |
-| Routing | Done | TanStack Router, `frontend/src/routes/` |
-| Styling | Done | Tailwind with design tokens, `frontend/src/index.css` |
-| Linting and formatting | Done | oxlint and Prettier, `frontend/.oxlintrc.json`. Ruff and mypy, `backend/pyproject.toml` |
-| `GET /health` returns `{"status": "ok"}` | Done | `backend/app/main.py` |
-| PostgreSQL schema another developer can recreate | Done | Alembic, `backend/alembic/versions/` |
-| Seed at least 15 to 20 realistic patients on startup | Done | 150 synthetic patients with visit histories, so the list requirement below (100 or more) can be seen working. `backend/app/seed/`, run by `backend/scripts/start.sh` |
+## **Overview**
 
-## Part 2: Dashboard
+Build a modern, scalable React (TypeScript) healthcare dashboard with a FastAPI backend and PostgreSQL database. This assessment evaluates your architectural decisions, technical choices, and ability to create maintainable and performant full-stack applications.
 
-| Requirement | Status | Where |
-|---|---|---|
-| `GET /patients` with pagination | Done | `backend/app/patients/router.py`, `repository.py` |
-| `GET`, `POST`, `PUT`, `DELETE` on a patient | Done | `backend/app/patients/router.py` |
-| Responsive layout: header with navigation, sidebar, main area | Done | The header holds the breadcrumb trail (links up to the dashboard), the patient search and **Add patient**. The sidebar holds the sections. `frontend/src/components/layout/` |
-| Patient list with name, age, last visit and status | Done | `frontend/src/features/patients/components/patient-table.tsx` |
-| Search and filter | Done | `patient-list-toolbar.tsx`, and `q` and `status` on the API |
-| Sorting | Done | Column headers, and `sort` and `order` on the API |
-| Pagination | Done | `list-pagination.tsx`, 20 rows a page from the server |
-| Routes `/`, `/patients`, `/patients/:id` and a 404 | Done | `frontend/src/routes/`, `frontend/src/components/not-found.tsx` |
-| Handles 100 or more patients efficiently | Done | Server pagination, an indexed search column, and a memoized table. The page never holds more than 20 rows |
-| Non-blocking search | Done | Debounce, request cancellation and kept rows, `queries.ts`, `patient-list-toolbar.tsx` |
-| Responsive at low resolutions | Done | Cards below `md`, drawer below `lg` |
-| Validation and error handling with correct status codes | Done | `backend/app/core/errors.py`, `backend/tests/` |
+**Context**: You're building a patient management dashboard for a medical practice. The application will grow over time to include multiple user types, complex workflows, and real-time features.
 
-## Part 3: Notes
+- How this structure takes each kind of growth: [README, "How this grows"](../README.md#how-this-grows).
 
-| Requirement | Status | Where |
-|---|---|---|
-| `POST /patients/{id}/notes` with a timestamp and text | Done | `backend/app/notes/`. The text field is `content`, and `text` is also accepted |
-| `GET /patients/{id}/notes` | Done | `backend/app/notes/router.py` |
-| `DELETE /patients/{id}/notes/{note_id}` | Done | `backend/app/notes/router.py` |
-| `GET /patients/{id}/summary`: a human-readable summary with identifiers (name, age, blood type), a coherent narrative from the notes, and key clinical information (conditions, allergies) | Done | `backend/app/summary/`. A template writes the narrative, or a language model when a key is set. Evaluated in `backend/evals/` |
-| Notes section: list with timestamps, add form, delete | Done | `frontend/src/features/notes/components/notes-section.tsx` |
-| Summary view | Done | `frontend/src/features/summary/components/summary-section.tsx` |
+**Time Estimate:** We recommend spending no more than 2-4 hours on this exercise. Complete as many core tasks and stretch goals as possible within that timeframe.
 
-## Part 4: Forms
+- [x] No more than 2-4 hours.
+  - About two hours of build time in one sitting, with Claude Code writing most of the code. [README, "How this was built"](../README.md#how-this-was-built) says how.
 
-| Requirement | Status | Where |
-|---|---|---|
-| Form with personal information (name, date of birth, contact, address) and medical information (allergies, conditions, blood type, status) | Done | `frontend/src/features/patients/components/patient-form.tsx` |
-| Client-side validation | Done | `frontend/src/features/patients/form-schema.ts` |
-| Server-side validation | Done | `backend/app/patients/schemas.py` |
-| Meaningful error messages | Done | `backend/app/core/errors.py`, and server errors set on the matching field |
-| Handling of network failures and validation errors | Done | `frontend/src/api/client.ts`. A failed save keeps what was typed. Both are tested in `patient-form.test.tsx` |
+**Submission Requirements**:
 
-## Part 5: Containers
+- [x] Share a public GitHub repository.
+- [x] Comprehensive yet succinct `README.md`, with instructions to run locally.
+  - [README.md](../README.md). Two commands start everything.
+- [x] A functioning `docker-compose.yml` that can be used to launch the service easily.
+  - `docker-compose.yml`. CI builds it, starts it and smoke-tests it.
 
-| Requirement | Status | Where |
-|---|---|---|
-| Dockerfile for the backend | Done | `backend/Dockerfile` |
-| Dockerfile for the frontend | Done | `frontend/Dockerfile` |
-| `docker-compose.yml` with API, database and frontend | Done | `docker-compose.yml` |
-| `.env.example` | Done | `.env.example` |
+## **Evaluation Criteria**
 
-## Stretch goals
+We'll assess your submission based on:
 
-The brief says to choose one or two areas. The two chosen are **advanced backend** and **testing and quality**. The rest of this table lists what came with the design at little cost, and what was skipped.
+- Technical decision-making: architecture, library choices, state management, performance optimizations
+  - [decisions.md](decisions.md): every choice, its reason, and the option rejected.
+- Code quality and employing best practices in software development
+  - Strict type checks, lint and format on both sides, enforced by `make check` and CI.
+- API design and error handling
+  - `backend/app/core/errors.py`: one error shape with a stable `code`, field paths and a request ID.
+- Documentation and ease of local setup
+  - [README.md](../README.md), this file, and [decisions.md](decisions.md).
+- Correctness and completeness of each part
+  - This checklist. 104 backend tests and 48 frontend tests.
+- Capability of understanding and applying requirements
+  - This checklist, including the lines it skips.
 
-| Goal | Status | Where |
-|---|---|---|
-| Sort and filter parameters on the list endpoint | Chosen | `backend/app/patients/schemas.py` (`PatientListParams`) |
-| Request logging middleware | Chosen | `backend/app/core/middleware.py` |
-| Alembic migrations | Chosen | `backend/alembic/` |
-| Unit tests for API endpoints | Chosen | `backend/tests/` |
-| Component tests for critical UI | Chosen | `frontend/src/**/*.test.tsx` |
-| Code splitting | Came with the design | Router plugin in `frontend/vite.config.ts` |
-| Memoization | Came with the design | `PatientTable` is memoized, with stable callbacks and a memoized empty state from the list page |
-| Dark and light themes | Came with the design | `frontend/src/index.css`, `theme-toggle.tsx` |
-| Search with filters | Came with the design | Status filters, and a command palette that loads on first use |
-| Patient status chart | Came with the design | `frontend/src/features/dashboard/components/status-chart.tsx` |
-| CI configuration | Came with the design | `.github/workflows/ci.yml` |
-| Hot reload in Docker | Came with the design | `docker-compose.dev.yml` |
-| List virtualization | Skipped | Server pagination makes it unnecessary |
-| End-to-end tests | Skipped | CI smoke-tests the Docker stack. A Playwright journey is the next test to add |
+## **Part 1: Project Foundation & Architecture**
+
+Create a new React application and FastAPI backend from scratch, establishing your architectural foundation.
+
+**Frontend Tasks:**
+
+- [x] **Initialize your project,** preferably using Vite.
+  - `frontend/vite.config.ts`
+- [x] **Choose and configure your core dependencies**:
+  - [x] UI framework/component library
+    - shadcn/ui on Base UI. `frontend/src/components/ui/`
+  - [x] State management solution
+    - TanStack Query for server state, and the URL for list state. `frontend/src/features/patients/queries.ts`, `search.ts`
+  - [x] Routing solution
+    - TanStack Router, file-based. `frontend/src/routes/`
+  - [x] Styling approach
+    - Tailwind with design tokens for light and dark. `frontend/src/index.css`
+- [x] **Set up development tooling**:
+  - [x] Linting and formatting
+    - oxlint and Prettier: `frontend/.oxlintrc.json`, `frontend/.prettierrc.json`. Ruff: `backend/pyproject.toml`
+  - [x] TypeScript configuration
+    - Strict, with `noUncheckedIndexedAccess`. `frontend/tsconfig.app.json`
+
+**Backend Tasks:**
+
+- [x] **Initialize a FastAPI application** with a health-check endpoint (`GET /health`) returning `{"status": "ok"}`.
+  - `backend/app/main.py`
+- [x] **Set up PostgreSQL** with a schema for storing patients. Ensure another developer can easily recreate this database (migrations or init scripts).
+  - Alembic. `backend/alembic/versions/`. The tests build their database from it.
+- [x] **Seed the database** with realistic sample data (15-20 patients minimum) on startup.
+  - 150 synthetic patients with visit histories, so the "100+ patients" requirement in Part 2 can be seen working. `backend/app/seed/`, run by `backend/scripts/start.sh`. Set `SEED_PATIENT_COUNT` to change it.
+
+## **Part 2: Core Dashboard Implementation**
+
+Build the main dashboard with basic navigation and a patient list loading data from the backend.
+
+**Tasks:**
+
+- [x] **Implement patient CRUD endpoints**:
+  - [x] `GET /patients` — List patients with pagination
+  - [x] `GET /patients/{id}` — Get a specific patient
+  - [x] `POST /patients` — Create a patient
+  - [x] `PUT /patients/{id}` — Update a patient
+  - [x] `DELETE /patients/{id}` — Delete a patient
+    - All five: `backend/app/patients/router.py`, `repository.py`. Tested in `backend/tests/test_patients.py`
+- [x] **Create a responsive layout** with:
+  - [x] Header with navigation
+    - A breadcrumb trail that links up to the dashboard, the patient search, and **Add patient**. `frontend/src/shell/`
+  - [x] Sidebar
+    - The sections, and saved views of the list by status. A drawer below the `lg` breakpoint.
+  - [x] Main content area
+- [x] **Implement a PatientList component** that displays:
+  - [x] Patient cards/rows with: name, age, last visit, status
+    - Rows on a wide screen, cards on a phone. `frontend/src/features/patients/components/patient-table.tsx`
+  - [x] Search/filter functionality
+    - `patient-list-toolbar.tsx`, and `q` and `status` on the API
+  - [x] Sorting capabilities
+    - Column headers, and `sort` and `order` on the API
+  - [x] Pagination or infinite scroll
+    - Pagination, 20 rows a page from the server. `list-pagination.tsx`
+- [x] **Add routing** for:
+  - [x] Dashboard home (/)
+  - [x] Patient list (/patients)
+  - [x] Individual patient view (/patients/:id)
+  - [x] 404 page
+    - `frontend/src/routes/`, `frontend/src/components/not-found.tsx`
+
+**Requirements:**
+
+- [x] List should handle 100+ patients efficiently
+  - Server pagination, an indexed search column and a memoized table. The page never holds more than 20 rows.
+- [x] Search should be non-blocking
+  - Typing is local and instant. The request is debounced and cancels the one before it, and the previous rows stay on screen. `queries.ts`, `patient-list-toolbar.tsx`
+- [x] The application should be responsive for lower resolution screens
+  - Cards below `md`, a drawer below `lg`, and the patient page reorders on a phone.
+- [x] Implement proper input validation and error handling with appropriate HTTP status codes
+  - `backend/app/core/errors.py`, `backend/app/patients/schemas.py`. `201`, `204`, `404`, `405`, `422` and `500` are each tested.
+
+## **Part 3: Patient Notes**
+
+Add the ability to attach clinical notes to patients.
+
+**Backend Tasks:**
+
+- [x] **Create endpoints for patient notes**:
+  - [x] `POST /patients/{id}/notes` — Add a note (accepts timestamp and text content)
+    - The fields are `timestamp` and `content`. `text` is accepted as another name for `content`.
+  - [x] `GET /patients/{id}/notes` — List all notes for a patient
+  - [x] `DELETE /patients/{id}/notes/{note_id}` — Delete a note
+    - All three: `backend/app/notes/`. Tested in `backend/tests/test_notes.py`
+- [x] **Create a summary endpoint** (`GET /patients/{id}/summary`) that synthesizes a human-readable summary from the patient's profile and notes. The summary should include:
+  - [x] Basic patient identifiers (name, age, blood type)
+  - [x] A coherent narrative generated from the notes
+  - [x] Key clinical information (conditions, allergies)
+    - `backend/app/summary/`. The response has the whole text as `summary`, and its parts and facts as separate fields.
+
+    *Hint: an LLM can be helpful here, but a simple template-based approach is also acceptable.*
+
+    - Both. A template writes the narrative by default. With `ANTHROPIC_API_KEY` set, a model writes it, with the template as the fallback. Code writes the identifiers and clinical facts either way. Evaluated in `backend/evals/`.
+
+**Frontend Tasks:**
+
+- [x] **Add a notes section** to the patient detail view:
+  - [x] Display existing notes with timestamps
+  - [x] Form to add new notes
+  - [x] Delete functionality
+    - `frontend/src/features/notes/components/`
+- [x] **Add a summary view** that displays the generated patient summary.
+  - `frontend/src/features/summary/components/summary-section.tsx`
+
+## **Part 4: State & Form Management**
+
+Add patient creation/editing with form handling.
+
+**Tasks:**
+
+- [x] **Build a patient form** with:
+  - [x] Personal information (name, DOB, contact, address)
+  - [x] Medical information (allergies, conditions, blood type, status)
+    - `frontend/src/features/patients/components/patient-form.tsx`
+- [x] **Implement form features**:
+  - [x] Client-side and server-side validation
+    - `frontend/src/features/patients/form-schema.ts` and `backend/app/patients/schemas.py`
+  - [x] Meaningful error messages displayed to the user
+    - A server error is shown on the field that caused it. `backend/app/core/errors.py` rewrites Pydantic's wording for people.
+- [x] **Error handling** for:
+  - [x] Network failures
+    - The form says what happened and keeps what was typed. `frontend/src/api/client.ts`
+  - [x] Validation errors
+    - Both are tested in `patient-form.test.tsx`
+
+## **Part 5: Containerization**
+
+Package everything for easy local development.
+
+**Tasks:**
+
+- [x] Create a `Dockerfile` for the FastAPI backend.
+  - `backend/Dockerfile`
+- [x] Create a `Dockerfile` for the React frontend (or serve via the backend).
+  - `frontend/Dockerfile`
+- [x] Create a `docker-compose.yml` that starts:
+  - [x] Backend API
+  - [x] PostgreSQL database
+  - [x] Frontend
+- [x] Include `.env.example` with required environment variables.
+
+## **Stretch Goals (Choose Based on Time & Strengths)**
+
+Choose 1-2 individual features from the list below that best demonstrate your expertise and/or interests:
+
+- The two chosen are **Unit tests for API endpoints** and **Implement request logging middleware**.
+- This submission includes more than two. The brief also says to complete as many stretch goals as possible within the timeframe, and it stayed inside that. The notes below say which were needed by a core task and which came with the design.
+
+### **Performance Optimization**
+
+- [ ] Implement virtualization for large patient lists
+  - Skipped. Server pagination never puts more than 20 rows on the page.
+- [x] Add code splitting and lazy loading
+  - Came with the router plugin: one chunk per route. `frontend/vite.config.ts`
+- [x] Optimize re-renders with memoization
+  - `PatientTable` is memoized, with stable callbacks from the list page.
+
+### **Advanced Backend**
+
+- [x] Add sorting/filtering query parameters to list endpoint
+  - Needed by Part 2's list.
+- [x] Implement request logging middleware
+  - **Chosen.** `backend/app/core/middleware.py`
+- [x] Add database migrations with Alembic
+  - Needed by Part 1's recreatable schema.
+
+### **Advanced UI/UX**
+
+- [x] Dark/light theme switching
+  - Came with the token setup.
+- [x] Advanced search with filters
+  - Status filters on the list.
+- [x] Data visualization (patient status chart)
+  - `frontend/src/features/dashboard/components/status-chart.tsx`
+
+### **Testing & Quality**
+
+- [x] Unit tests for API endpoints
+  - **Chosen.** `backend/tests/`, run against Postgres.
+- [x] Component tests for critical UI
+  - Needed to prove Part 4's error handling. `frontend/src/**/*.test.tsx`
+- [ ] E2E tests for main user journeys
+  - Skipped. CI smoke-tests the Docker stack. A browser journey is the next test to add.
+
+### **Developer Experience**
+
+- [x] Set up CI/CD pipeline configuration
+  - `.github/workflows/ci.yml`
+- [x] Hot reloading in Docker for both frontend and backend
+  - `docker-compose.dev.yml`, or `make dev`
