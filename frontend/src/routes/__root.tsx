@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext } from '@tanstack/react-router'
 
-import { AppShell } from '@/components/layout/app-shell'
+import { AppShell } from '@/shell/app-shell'
 import { NotFound } from '@/components/not-found'
 
 export interface RouterContext {

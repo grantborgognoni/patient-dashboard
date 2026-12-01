@@ -92,6 +92,20 @@ describe('patient list', () => {
     )
   })
 
+  it('reads a status filter typed by hand as a single value', async () => {
+    const calls = mockApi({
+      'GET /patients': () => json(page([john])),
+      'GET /patients/stats': () => json(stats),
+    })
+
+    renderApp('/patients?status=critical')
+
+    await (await table()).findByRole('link', { name: 'John Smith' })
+    const query = calls.find((call) => call.url.pathname === '/api/patients')!.url.searchParams
+    expect(query.getAll('status')).toEqual(['critical'])
+    expect(screen.getByRole('button', { name: 'Critical' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('falls back to defaults when the URL holds invalid values', async () => {
     const calls = mockApi({
       'GET /patients': () => json(page([maria])),

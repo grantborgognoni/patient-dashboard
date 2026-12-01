@@ -38,9 +38,42 @@
       }
     },
     {
+      "files": ["src/api/**", "src/components/**", "src/hooks/**", "src/lib/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/**", "@/shell/**", "@/routes/**"],
+                "message": "Shared code can't depend on a feature, the shell or a route. Move it into the feature, or pass what it needs as a prop."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/shell/**", "@/routes/**"],
+                "message": "A feature can't depend on the shell or a route. The shell and the routes compose features, not the other way around."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx", "src/test/**"],
       "rules": {
-        "no-restricted-globals": "off"
+        "no-restricted-globals": "off",
+        "no-restricted-imports": "off"
       }
     }
   ],
