@@ -183,7 +183,7 @@ A take-home names some production concerns without building them:
 
 ## How this was built
 
-Built in about three hours in one sitting, with Claude Code writing most of the code under the rules in [CLAUDE.md](CLAUDE.md). I made the decisions and did not type most of the code. My part was direction and review: I questioned the library and structure choices instead of reusing my last project's stack, asked for the eval, asked for the brief to be reproduced as the checklist, and set up the independent reviews below.
+Built in about three hours in one sitting. I made the decisions: the architecture, the libraries, the structure and the scope. Claude Code wrote most of the code, under the rules in [CLAUDE.md](CLAUDE.md). I also asked for the eval, had the brief reproduced as the checklist, and set up the independent reviews below.
 
 The review loop is in [.claude/skills/review/](.claude/skills/review/SKILL.md). Independent reviewers ran in parallel, each in a fresh context with one job: audit the build against the brief, hunt for defects, or critique the interface. A finding was fixed only after it was reproduced. Two rounds caught three bugs the tests had missed, including database errors that wrote query values to the log.
 
