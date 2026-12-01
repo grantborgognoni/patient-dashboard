@@ -52,10 +52,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Patients */
+        /**
+         * List Patients
+         * @description List patients, one page at a time. An unknown query parameter is a 422.
+         */
         get: operations["list_patients"];
         put?: never;
-        /** Create Patient */
+        /**
+         * Create Patient
+         * @description Create a patient. Only the name and date of birth are required.
+         */
         post: operations["create_patient"];
         delete?: never;
         options?: never;
@@ -70,7 +76,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Patient Stats */
+        /**
+         * Get Patient Stats
+         * @description Counts for the dashboard: the total, and one count per status.
+         */
         get: operations["get_patient_stats"];
         put?: never;
         post?: never;
@@ -87,12 +96,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Patient */
+        /**
+         * Get Patient
+         * @description Return one patient. A malformed ID is a 404, like an unknown one.
+         */
         get: operations["get_patient"];
-        /** Update Patient */
+        /**
+         * Update Patient
+         * @description Replace the whole record. Every field is required: an omitted one is a 422,
+         *     never a silent erase.
+         */
         put: operations["update_patient"];
         post?: never;
-        /** Delete Patient */
+        /**
+         * Delete Patient
+         * @description Delete a patient and their notes.
+         */
         delete: operations["delete_patient"];
         options?: never;
         head?: never;
@@ -112,7 +131,10 @@ export interface paths {
          */
         get: operations["list_notes"];
         put?: never;
-        /** Create Note */
+        /**
+         * Create Note
+         * @description Add a note. Without a `timestamp`, the server's current time is used.
+         */
         post: operations["create_note"];
         delete?: never;
         options?: never;
@@ -130,7 +152,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Note */
+        /**
+         * Delete Note
+         * @description Delete one note. A note reached through another patient's URL is a 404.
+         */
         delete: operations["delete_note"];
         options?: never;
         head?: never;
@@ -144,7 +169,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Patient Summary */
+        /**
+         * Get Patient Summary
+         * @description Summarize a patient: who they are, their conditions and allergies, and a
+         *     narrative of their notes. `narrative_source` says whether a model or the
+         *     template wrote the narrative.
+         */
         get: operations["get_patient_summary"];
         put?: never;
         post?: never;
@@ -167,7 +197,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "VALIDATION_ERROR" | "PATIENT_NOT_FOUND" | "NOTE_NOT_FOUND" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "HTTP_ERROR" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "PATIENT_NOT_FOUND" | "NOTE_NOT_FOUND" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "HTTP_ERROR" | "UNAVAILABLE" | "INTERNAL_ERROR";
         /** ErrorResponse */
         ErrorResponse: {
             code: components["schemas"]["ErrorCode"];
@@ -200,7 +230,10 @@ export interface components {
         NarrativeSource: "template" | "llm";
         /** NoteCreate */
         NoteCreate: {
-            /** Content */
+            /**
+             * Content
+             * @description The note's text. `text` is accepted as another name for this field.
+             */
             content: string;
             /** Timestamp */
             timestamp?: string | null;
@@ -529,15 +562,6 @@ export interface operations {
                     "application/json": components["schemas"]["HealthStatus"];
                 };
             };
-            /** @description The request has invalid fields. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     ready: {
@@ -556,15 +580,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthStatus"];
-                };
-            };
-            /** @description The request has invalid fields. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -967,7 +982,7 @@ type ReadonlyArray<T> = [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const bloodTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BloodType"]> = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-export const errorCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCode"]> = ["VALIDATION_ERROR", "PATIENT_NOT_FOUND", "NOTE_NOT_FOUND", "NOT_FOUND", "METHOD_NOT_ALLOWED", "HTTP_ERROR", "INTERNAL_ERROR"];
+export const errorCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ErrorCode"]> = ["VALIDATION_ERROR", "PATIENT_NOT_FOUND", "NOTE_NOT_FOUND", "NOT_FOUND", "METHOD_NOT_ALLOWED", "HTTP_ERROR", "UNAVAILABLE", "INTERNAL_ERROR"];
 export const narrativeSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NarrativeSource"]> = ["template", "llm"];
 export const patientSortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PatientSort"]> = ["name", "age", "last_visit", "status", "created_at"];
 export const patientStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PatientStatus"]> = ["active", "inactive", "critical"];

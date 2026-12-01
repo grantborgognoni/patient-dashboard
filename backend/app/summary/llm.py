@@ -97,6 +97,10 @@ class LlmNarrativeWriter:
             # Includes APITimeoutError.
             logger.warning("Summary model was unreachable")
             raise NarrativeUnavailableError("unreachable") from exc
+        except anthropic.APIError as exc:
+            # Every other SDK error, such as a response it can't parse.
+            logger.warning("Summary model call failed", extra={"error": type(exc).__name__})
+            raise NarrativeUnavailableError("sdk_error") from exc
 
         if response.stop_reason != "end_turn":
             logger.warning(

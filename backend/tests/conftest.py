@@ -25,7 +25,10 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from alembic import command  # noqa: E402
+from app.core.db import SessionDep  # noqa: E402
 from app.main import app  # noqa: E402
+from app.patients.models import Patient  # noqa: E402
+from app.patients.router import get_patient_or_404  # noqa: E402
 from app.summary.service import get_llm_writer  # noqa: E402
 
 
@@ -92,3 +95,22 @@ def make_patient(client: TestClient) -> Any:
         return response.json()  # type: ignore[no-any-return]
 
     return _make
+
+
+@pytest.fixture
+def patient_deleted_mid_request(client: TestClient) -> None:
+    """Make every request lose a race with a delete.
+
+    The request loads the patient, then another connection deletes the row before
+    the handler writes. Two real requests can interleave this way.
+    """
+
+    async def load_then_delete(patient_id: str, session: SessionDep) -> Patient:
+        patient = await get_patient_or_404(patient_id, session)
+        engine = create_engine(TEST_DATABASE_URL)
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM patients WHERE id = :id"), {"id": patient.id})
+        engine.dispose()
+        return patient
+
+    app.dependency_overrides[get_patient_or_404] = load_then_delete

@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.db import SessionFactory, engine
 from app.core.logging import configure_logging
 from app.notes.models import Note
-from app.patients.models import Patient, PatientStatus
+from app.patients.models import Patient, PatientStatus, calculate_age
 from app.seed.data import (
     ALLERGIES,
     BLOOD_TYPE_WEIGHTS,
@@ -107,7 +107,7 @@ def build_patients(count: int, today: date | None = None) -> list[Patient]:
         used_names.add((first_name, last_name))
 
         birth_date = _birth_date(rng, today)
-        age = (today - birth_date).days // 365
+        age = calculate_age(birth_date, today)
         status = rng.choices(list(STATUS_WEIGHTS), weights=list(STATUS_WEIGHTS.values()))[0]
         last_visit = _last_visit(rng, status, today)
         if last_visit and last_visit < birth_date:

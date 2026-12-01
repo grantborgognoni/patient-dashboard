@@ -1,0 +1,3 @@
+# The backend container runs this script. A CRLF line ending from a Windows
+# checkout would stop it from starting.
+*.sh text eol=lf

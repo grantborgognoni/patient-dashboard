@@ -5,10 +5,11 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
 from app.core.db import SessionDep, engine
-from app.core.errors import ErrorResponse, register_error_handlers
+from app.core.errors import UnavailableError, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestLoggingMiddleware
 from app.notes.router import router as notes_router
@@ -33,7 +34,10 @@ async def health() -> HealthStatus:
 @health_router.get("/health/ready")
 async def ready(session: SessionDep) -> HealthStatus:
     """Readiness: the process can reach the database and can take traffic."""
-    await session.execute(text("SELECT 1"))
+    try:
+        await session.execute(text("SELECT 1"))
+    except (SQLAlchemyError, OSError) as exc:
+        raise UnavailableError("The database can't be reached.") from exc
     return HealthStatus(status="ok")
 
 
@@ -57,9 +61,9 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
         generate_unique_id_function=_operation_id,
-        # Document the real error body in the spec, in place of FastAPI's default
-        # validation error shape, so generated clients get the right type.
-        responses={422: {"model": ErrorResponse, "description": "The request has invalid fields."}},
+        # `/patients/` is a 404, not a redirect to `/patients`. A redirect names
+        # this server's own host and port, which a proxy in front of it hides.
+        redirect_slashes=False,
     )
 
     app.add_middleware(RequestLoggingMiddleware)

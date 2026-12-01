@@ -28,6 +28,7 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     HTTP_ERROR = "HTTP_ERROR"
+    UNAVAILABLE = "UNAVAILABLE"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
@@ -52,6 +53,13 @@ class AppError(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+class UnavailableError(AppError):
+    """Something this service depends on can't be reached. The caller can retry."""
+
+    status_code = HTTPStatus.SERVICE_UNAVAILABLE
+    code = ErrorCode.UNAVAILABLE
 
 
 class NotFoundError(AppError):
@@ -92,7 +100,6 @@ _FRIENDLY_MESSAGES = {
     "date_parsing": "Enter a valid date.",
     "datetime_from_date_parsing": "Enter a valid date and time.",
     "datetime_parsing": "Enter a valid date and time.",
-    "timezone_aware": "Include a UTC offset, such as 2026-01-31T09:30:00Z.",
     "extra_forbidden": "This field is not recognized.",
     "uuid_parsing": "This is not a valid ID.",
     "json_invalid": "The request body is not valid JSON.",
@@ -150,8 +157,12 @@ def internal_error_response() -> JSONResponse:
     )
 
 
-# For routes that can answer 404, so the OpenAPI spec documents the error body.
-# The 422 response is declared once for the whole app, in `create_app`.
+# These put the real error body in the OpenAPI spec, in place of FastAPI's default
+# validation error shape, so generated clients get the right type. Each resource
+# router declares the 422. A route that can answer 404 adds that one.
+VALIDATION_ERROR_RESPONSE: dict[int | str, dict[str, object]] = {
+    422: {"model": ErrorResponse, "description": "The request has invalid fields."},
+}
 NOT_FOUND_RESPONSE: dict[int | str, dict[str, object]] = {
     404: {"model": ErrorResponse, "description": "The resource does not exist."},
 }

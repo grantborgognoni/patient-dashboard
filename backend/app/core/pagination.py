@@ -4,6 +4,8 @@ from pydantic import BaseModel, computed_field
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+# Far past any real list. It keeps the SQL offset inside a 64-bit integer.
+MAX_PAGE = 1_000_000
 
 
 class Page[T](BaseModel):

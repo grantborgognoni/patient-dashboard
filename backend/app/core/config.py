@@ -11,7 +11,9 @@ class Settings(BaseSettings):
     required step for a reviewer is copying `.env.example`.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # The repo's `.env` sits one level up from `backend/`, where the host commands
+    # run. In a container there is no file, and compose supplies the variables.
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     log_level: str = "INFO"
 

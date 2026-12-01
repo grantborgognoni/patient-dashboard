@@ -19,7 +19,8 @@ def test_adds_a_note_with_a_timestamp(client: TestClient, make_patient: Any) -> 
     assert body["content"] == "BP 128/80."
     assert body["patient_id"] == patient["id"]
     assert datetime.fromisoformat(body["timestamp"]) == datetime(2026, 10, 1, 19, 30, tzinfo=UTC)
-    assert response.headers["Location"].endswith(f"/notes/{body['id']}")
+    # A single note has no URL of its own, so the response names none.
+    assert "Location" not in response.headers
 
 
 def test_timestamp_defaults_to_the_current_time(client: TestClient, make_patient: Any) -> None:
@@ -140,3 +141,32 @@ def test_a_note_cannot_be_deleted_through_another_patient(
 
     assert response.status_code == 404
     assert len(client.get(f"/patients/{owner['id']}/notes").json()) == 1
+
+
+@pytest.mark.parametrize(
+    "timestamp", ["0001-01-01T00:00:00Z", "0001-01-01T00:00:00+14:00", "1899-12-31T23:59:59Z"]
+)
+def test_a_note_time_before_1900_is_rejected(
+    client: TestClient, make_patient: Any, timestamp: str
+) -> None:
+    patient = make_patient()
+
+    response = client.post(
+        f"/patients/{patient['id']}/notes", json={"content": "Old.", "timestamp": timestamp}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["details"][0]["field"] == "timestamp"
+    # Nothing was stored, so the patient's notes still load.
+    assert client.get(f"/patients/{patient['id']}/notes").json() == []
+
+
+def test_a_note_that_loses_a_race_with_a_patient_delete_is_not_found(
+    client: TestClient, make_patient: Any, patient_deleted_mid_request: None
+) -> None:
+    patient = make_patient()
+
+    response = client.post(f"/patients/{patient['id']}/notes", json={"content": "Too late."})
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "PATIENT_NOT_FOUND"

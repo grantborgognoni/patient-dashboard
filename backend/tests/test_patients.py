@@ -86,7 +86,10 @@ class TestCreate:
         )
 
         assert response.status_code == 422
-        assert "before the date of birth" in response.json()["details"][0]["message"]
+        detail = response.json()["details"][0]
+        assert "before the date of birth" in detail["message"]
+        # The error names a field, so a form can show it beside the input.
+        assert detail["field"] == "last_visit"
 
     def test_today_is_accepted_east_of_utc(self, client: TestClient) -> None:
         # In a time zone ahead of UTC, "today" is one day past the server's date.
@@ -380,3 +383,41 @@ class TestAge:
     def test_leap_day_birthday(self) -> None:
         assert calculate_age(date(2000, 2, 29), date(2025, 2, 28)) == 24
         assert calculate_age(date(2000, 2, 29), date(2025, 3, 1)) == 25
+
+
+class TestEdges:
+    def test_a_birth_date_one_day_ahead_of_utc_is_age_zero(self, client: TestClient) -> None:
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        response = client.post(
+            "/patients", json=patient_payload(date_of_birth=tomorrow, last_visit=None)
+        )
+
+        assert response.status_code == 201
+        assert response.json()["age"] == 0
+
+    @pytest.mark.parametrize("page", ["99999999999999999999", "9223372036854775807"])
+    def test_a_page_number_past_the_limit_is_a_validation_error(
+        self, client: TestClient, page: str
+    ) -> None:
+        response = client.get("/patients", params={"page": page, "page_size": 100})
+
+        assert response.status_code == 422
+        assert response.json()["details"][0]["field"] == "page"
+
+    def test_a_trailing_slash_is_not_found_and_never_a_redirect(self, client: TestClient) -> None:
+        # A redirect would name this server's own host, which a proxy hides.
+        response = client.get("/patients/", follow_redirects=False)
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "NOT_FOUND"
+
+    def test_an_update_that_loses_a_race_with_a_delete_is_not_found(
+        self, client: TestClient, make_patient: Any, patient_deleted_mid_request: None
+    ) -> None:
+        patient = make_patient()
+
+        response = client.put(f"/patients/{patient['id']}", json=patient_payload(city="Nashville"))
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "PATIENT_NOT_FOUND"

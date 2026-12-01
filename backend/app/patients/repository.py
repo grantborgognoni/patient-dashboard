@@ -7,8 +7,10 @@ from typing import Any
 from sqlalchemy import Select, UnaryExpression, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql.elements import Case
 
+from app.core.errors import ErrorCode, NotFoundError
 from app.patients.models import Patient, PatientStatus
 from app.patients.schemas import (
     PatientCreate,
@@ -100,8 +102,15 @@ async def create_patient(session: AsyncSession, data: PatientCreate) -> Patient:
 async def update_patient(session: AsyncSession, patient: Patient, data: PatientUpdate) -> Patient:
     for field, value in data.model_dump().items():
         setattr(patient, field, value)
-    await session.commit()
+    try:
+        # Flush, reload, then commit. The UPDATE locks the row, so a concurrent
+        # delete waits for the commit and can't remove the row before the reload.
+        await session.flush()
+    except StaleDataError as exc:
+        # Another request deleted this patient after this one loaded it.
+        raise NotFoundError("Patient not found.", ErrorCode.PATIENT_NOT_FOUND) from exc
     await session.refresh(patient)
+    await session.commit()
     return patient
 
 

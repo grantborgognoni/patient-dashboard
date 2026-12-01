@@ -23,6 +23,7 @@
           "NOT_FOUND",
           "METHOD_NOT_ALLOWED",
           "HTTP_ERROR",
+          "UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
         "title": "ErrorCode",
@@ -107,6 +108,7 @@
         "additionalProperties": false,
         "properties": {
           "content": {
+            "description": "The note's text. `text` is accepted as another name for this field.",
             "maxLength": 10000,
             "minLength": 1,
             "title": "Content",
@@ -958,16 +960,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The request has invalid fields."
           }
         },
         "summary": "Health",
@@ -990,16 +982,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "The request has invalid fields."
           }
         },
         "summary": "Ready",
@@ -1010,6 +992,7 @@
     },
     "/patients": {
       "get": {
+        "description": "List patients, one page at a time. An unknown query parameter is a 422.",
         "operationId": "list_patients",
         "parameters": [
           {
@@ -1018,6 +1001,7 @@
             "required": false,
             "schema": {
               "default": 1,
+              "maximum": 1000000,
               "minimum": 1,
               "title": "Page",
               "type": "integer"
@@ -1115,6 +1099,7 @@
         ]
       },
       "post": {
+        "description": "Create a patient. Only the name and date of birth are required.",
         "operationId": "create_patient",
         "requestBody": {
           "content": {
@@ -1156,6 +1141,7 @@
     },
     "/patients/stats": {
       "get": {
+        "description": "Counts for the dashboard: the total, and one count per status.",
         "operationId": "get_patient_stats",
         "responses": {
           "200": {
@@ -1187,6 +1173,7 @@
     },
     "/patients/{patient_id}": {
       "delete": {
+        "description": "Delete a patient and their notes.",
         "operationId": "delete_patient",
         "parameters": [
           {
@@ -1230,6 +1217,7 @@
         ]
       },
       "get": {
+        "description": "Return one patient. A malformed ID is a 404, like an unknown one.",
         "operationId": "get_patient",
         "parameters": [
           {
@@ -1280,6 +1268,7 @@
         ]
       },
       "put": {
+        "description": "Replace the whole record. Every field is required: an omitted one is a 422,\nnever a silent erase.",
         "operationId": "update_patient",
         "parameters": [
           {
@@ -1397,6 +1386,7 @@
         ]
       },
       "post": {
+        "description": "Add a note. Without a `timestamp`, the server's current time is used.",
         "operationId": "create_note",
         "parameters": [
           {
@@ -1459,6 +1449,7 @@
     },
     "/patients/{patient_id}/notes/{note_id}": {
       "delete": {
+        "description": "Delete one note. A note reached through another patient's URL is a 404.",
         "operationId": "delete_note",
         "parameters": [
           {
@@ -1513,6 +1504,7 @@
     },
     "/patients/{patient_id}/summary": {
       "get": {
+        "description": "Summarize a patient: who they are, their conditions and allergies, and a\nnarrative of their notes. `narrative_source` says whether a model or the\ntemplate wrote the narrative.",
         "operationId": "get_patient_summary",
         "parameters": [
           {

@@ -89,6 +89,8 @@ async def _run_case(
     started = time.perf_counter()
     try:
         async with limit, asyncio.timeout(CASE_TIMEOUT_SECONDS):
+            # Restart the clock here, so the time excludes the wait for a free slot.
+            started = time.perf_counter()
             if writer_name == "template":
                 row.narrative = await TemplateNarrativeWriter().write(_context(case))
             else:

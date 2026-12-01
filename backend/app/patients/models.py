@@ -43,7 +43,8 @@ class BloodType(StrEnum):
 def calculate_age(date_of_birth: date, today: date | None = None) -> int:
     today = today or date.today()
     had_birthday = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day)
-    return today.year - date_of_birth.year - (0 if had_birthday else 1)
+    # A birth date can be one day ahead of the server's UTC date. That is age 0, not -1.
+    return max(0, today.year - date_of_birth.year - (0 if had_birthday else 1))
 
 
 def _sql_values(enum: type[StrEnum]) -> str:

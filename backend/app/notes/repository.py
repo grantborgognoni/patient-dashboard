@@ -2,8 +2,10 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import ErrorCode, NotFoundError
 from app.notes.models import Note
 from app.notes.schemas import NoteCreate
 
@@ -24,8 +26,17 @@ async def create_note(session: AsyncSession, patient_id: uuid.UUID, data: NoteCr
         timestamp=data.timestamp or datetime.now(UTC),
     )
     session.add(note)
-    await session.commit()
+    try:
+        # Flush, reload, then commit. The INSERT locks the patient row through the
+        # foreign key, so a concurrent delete waits for the commit and can't
+        # cascade to this note before the reload.
+        await session.flush()
+    except IntegrityError as exc:
+        # The only constraint a validated note can break is the foreign key:
+        # another request deleted the patient after this one loaded it.
+        raise NotFoundError("Patient not found.", ErrorCode.PATIENT_NOT_FOUND) from exc
     await session.refresh(note)
+    await session.commit()
     return note
 
 

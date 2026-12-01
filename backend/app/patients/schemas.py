@@ -2,7 +2,7 @@ import re
 import uuid
 from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated
 
 from pydantic import (
     AfterValidator,
@@ -12,12 +12,12 @@ from pydantic import (
     EmailStr,
     Field,
     StringConstraints,
+    ValidationInfo,
     computed_field,
     field_validator,
-    model_validator,
 )
 
-from app.core.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from app.core.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE
 from app.core.schemas import RequestModel
 from app.patients.models import BloodType, PatientStatus, calculate_age
 
@@ -137,16 +137,17 @@ class PatientUpdate(RequestModel):
 
     @field_validator("last_visit")
     @classmethod
-    def _last_visit_is_not_in_the_future(cls, value: date | None) -> date | None:
-        if value and value > _latest_allowed_date():
+    def _last_visit_is_plausible(cls, value: date | None, info: ValidationInfo) -> date | None:
+        if value is None:
+            return None
+        if value > _latest_allowed_date():
             raise ValueError("Last visit can't be in the future.")
-        return value
-
-    @model_validator(mode="after")
-    def _last_visit_is_after_birth(self) -> Self:
-        if self.last_visit and self.last_visit < self.date_of_birth:
+        # A field validator, not a model one, so the error names `last_visit` and a
+        # form can show it there. `date_of_birth` is absent when it failed its own check.
+        date_of_birth = info.data.get("date_of_birth")
+        if date_of_birth and value < date_of_birth:
             raise ValueError("Last visit can't be before the date of birth.")
-        return self
+        return value
 
 
 class PatientCreate(PatientUpdate):
@@ -237,7 +238,7 @@ class PatientListParams(RequestModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    page: int = Field(1, ge=1)
+    page: int = Field(1, ge=1, le=MAX_PAGE)
     page_size: int = Field(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     q: str | None = Field(
         None, max_length=100, description="Matches the name, record number or email."
