@@ -55,13 +55,13 @@ export function PatientDetailPage({ patient }: { patient: PatientRead }) {
         }
       />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <SummarySection patientId={patient.id} />
           <NotesSection patientId={patient.id} />
         </div>
         {/* On a phone, how to reach the patient comes before the long sections. */}
-        <div className="flex flex-col gap-5 max-lg:order-first">
+        <div className="flex min-w-0 flex-col gap-5 max-lg:order-first">
           <ContactSection patient={patient} />
           <ConditionsSection conditions={patient.conditions} />
         </div>
@@ -87,7 +87,7 @@ function ConditionsSection({ conditions }: { conditions: string[] }) {
       ) : (
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {conditions.map((condition) => (
-            <li key={condition} className="rounded-sm bg-muted px-2 py-1 text-sm">
+            <li key={condition} className="rounded-sm bg-muted px-2 py-1 text-sm wrap-anywhere">
               {condition}
             </li>
           ))}
@@ -114,7 +114,7 @@ function ContactSection({ patient }: { patient: PatientRead }) {
       {/* Each row is as tall as a copy button, so labels and values share a baseline. */}
       <dl className="mt-2 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 text-sm [&>dd]:min-h-8 [&>dt]:flex [&>dt]:h-8 [&>dt]:items-center [&>dt]:text-muted-foreground">
         <dt>Phone</dt>
-        <dd className="group tabular flex items-center gap-1">
+        <dd className="group tabular flex min-w-0 items-center gap-1">
           {patient.phone ? (
             <>
               <a href={`tel:${patient.phone}`} className={contactLinkClass}>
@@ -130,7 +130,11 @@ function ContactSection({ patient }: { patient: PatientRead }) {
         <dd className="group flex min-w-0 items-center gap-1">
           {patient.email ? (
             <>
-              <a href={`mailto:${patient.email}`} className={contactLinkClass}>
+              <a
+                href={`mailto:${patient.email}`}
+                title={patient.email}
+                className={contactLinkClass}
+              >
                 {patient.email}
               </a>
               <CopyButton value={patient.email} label="email" />
@@ -140,10 +144,10 @@ function ContactSection({ patient }: { patient: PatientRead }) {
           )}
         </dd>
         <dt>Address</dt>
-        <dd className="group flex items-start gap-1 py-1.5">
+        <dd className="group flex min-w-0 items-start gap-1 py-1.5">
           {addressLines.length > 0 ? (
             <>
-              <address className="leading-snug not-italic">
+              <address className="min-w-0 leading-snug wrap-anywhere not-italic">
                 {addressLines.map((line) => (
                   <div key={line}>{line}</div>
                 ))}
@@ -186,7 +190,7 @@ function DeletePatientDialog({ patient, open, onClose }: DeletePatientDialogProp
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {patient.name}?</AlertDialogTitle>
+          <AlertDialogTitle className="wrap-anywhere">Delete {patient.name}?</AlertDialogTitle>
           <AlertDialogDescription>
             This removes the patient record and every clinical note attached to it. You can't undo
             this.

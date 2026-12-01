@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
@@ -14,6 +13,8 @@ import { nowForDateTimeInput } from '@/lib/format'
 import { useAddNote } from '../queries'
 
 const MAX_NOTE_LENGTH = 10_000
+/** The server rejects a note time before 1900, the earliest birth date it accepts. */
+const EARLIEST_NOTE_TIME = '1900-01-01T00:00'
 
 const noteFormSchema = z.object({
   content: z
@@ -26,6 +27,10 @@ const noteFormSchema = z.object({
     .min(1, 'Enter the date and time of the note.')
     .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Enter a valid date and time.')
     .refine(
+      (value) => new Date(value).getTime() >= new Date(EARLIEST_NOTE_TIME).getTime(),
+      'The note time must be 1900 or later.',
+    )
+    .refine(
       (value) => new Date(value).getTime() <= Date.now() + 5 * 60_000,
       "The note time can't be in the future.",
     ),
@@ -33,27 +38,15 @@ const noteFormSchema = z.object({
 
 type NoteFormValues = z.infer<typeof noteFormSchema>
 
-/** Where an unfinished note is kept, per patient, for the rest of the browser session. */
-const draftKey = (patientId: string) => `note-draft:${patientId}`
-
 export function AddNoteForm({ patientId }: { patientId: string }) {
   const addNote = useAddNote(patientId)
   const form = useForm<NoteFormValues>({
     resolver: zodResolver(noteFormSchema),
-    defaultValues: {
-      content: sessionStorage.getItem(draftKey(patientId)) ?? '',
-      timestamp: nowForDateTimeInput(),
-    },
+    // The text lives in this form only. A note is patient data, so no draft is
+    // kept in browser storage.
+    defaultValues: { content: '', timestamp: nowForDateTimeInput() },
   })
   const { errors, dirtyFields } = form.formState
-
-  // A half-written note survives a click on another page. It is kept in this
-  // tab's session only, so it never outlives the browser session.
-  const draft = useWatch({ control: form.control, name: 'content' })
-  useEffect(() => {
-    if (draft.trim()) sessionStorage.setItem(draftKey(patientId), draft)
-    else sessionStorage.removeItem(draftKey(patientId))
-  }, [draft, patientId])
 
   /**
    * The time field starts at "now". A chart can stay open for hours, so until
@@ -120,6 +113,7 @@ export function AddNoteForm({ patientId }: { patientId: string }) {
           <Input
             id="note-timestamp"
             type="datetime-local"
+            min={EARLIEST_NOTE_TIME}
             className="w-auto"
             aria-invalid={Boolean(errors.timestamp) || undefined}
             aria-describedby={errors.timestamp ? 'note-timestamp-error' : undefined}

@@ -1,9 +1,11 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { apiError, json, mockApi, mockNetworkDown } from '@/test/api-mock'
 import { page, patient, stats } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
+
+import { patientKeys } from '../queries'
 
 const base = {
   'GET /patients': () => json(page([])),
@@ -238,5 +240,29 @@ describe('patient form', () => {
     // PUT replaces the record, so unchanged fields are sent too.
     expect(sent.email).toBe('maria.alvarez@example.com')
     expect(Object.keys(sent)).toHaveLength(15)
+  })
+
+  it('keeps the edit form and what was typed when a background refresh fails', async () => {
+    const existing = patient()
+    let serverDown = false
+    mockApi({
+      ...base,
+      [`GET /patients/${existing.id}`]: () =>
+        serverDown ? apiError(503, 'UNAVAILABLE', 'Try again.') : json(existing),
+    })
+    const { user, queryClient } = renderApp(`/patients/${existing.id}/edit`)
+    const phone = await screen.findByLabelText(/^Phone/)
+    await user.clear(phone)
+    await user.type(phone, '(901) 555-0199')
+
+    // The record refreshes on its own, for example when the window regains focus.
+    serverDown = true
+    await act(() => queryClient.refetchQueries({ queryKey: patientKeys.detail(existing.id) }))
+    expect(queryClient.getQueryState(patientKeys.detail(existing.id))?.status).toBe('error')
+    // Let the failed state render before checking what is on screen.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(screen.queryByText("The patient didn't load")).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/^Phone/)).toHaveValue('(901) 555-0199')
   })
 })

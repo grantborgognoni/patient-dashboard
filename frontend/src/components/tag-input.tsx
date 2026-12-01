@@ -61,11 +61,12 @@ export function TagInput({ id, value, onChange, placeholder, itemLabel, ...aria 
             <li
               key={entry}
               className={cn(
-                'inline-flex items-center gap-0.5 rounded-sm bg-muted py-0.5 pr-0.5 pl-2 text-sm transition-colors',
+                'inline-flex max-w-full items-center gap-0.5 rounded-sm bg-muted py-0.5 pr-0.5 pl-2 text-sm transition-colors',
                 lastIsMarked && index === value.length - 1 && 'bg-destructive/15 text-destructive',
               )}
             >
-              {entry}
+              {/* A long entry with no spaces wraps inside the chip and never widens the form. */}
+              <span className="min-w-0 wrap-anywhere">{entry}</span>
               <Button
                 variant="ghost"
                 size="icon-xs"

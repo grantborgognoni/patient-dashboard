@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
 import { ApiError } from '@/api/client'
 import type { PatientRead } from '@/api/schema'
@@ -23,9 +23,29 @@ interface PatientGateProps {
 export function PatientGate({ patientId, children }: PatientGateProps) {
   const patient = useQuery(patientQuery(patientId))
 
+  // A wrong or deleted ID is a normal outcome, not a failure to retry. It wins
+  // over a cached record, because the record no longer exists.
+  if (patient.error instanceof ApiError && patient.error.status === 404) {
+    return (
+      <NotFound
+        title="Patient not found"
+        message="No patient matches this link. They may have been deleted."
+      />
+    )
+  }
+
+  // Once the record is here, it stays on screen. A background refresh that
+  // fails must not replace a form the person is typing in.
+  if (patient.data) {
+    // Keyed by patient. The router reuses this page from one patient to the
+    // next, and nothing typed for one patient may carry over to another.
+    return <Fragment key={patient.data.id}>{children(patient.data)}</Fragment>
+  }
+
   if (patient.isPending) {
     return (
       <div
+        role="status"
         className="delayed-appear flex flex-col gap-5"
         aria-busy="true"
         aria-label="Loading patient"
@@ -36,24 +56,11 @@ export function PatientGate({ patientId, children }: PatientGateProps) {
     )
   }
 
-  if (patient.isError) {
-    // A wrong or deleted ID is a normal outcome, not a failure to retry.
-    if (patient.error instanceof ApiError && patient.error.status === 404) {
-      return (
-        <NotFound
-          title="Patient not found"
-          message="No patient matches this link. They may have been deleted."
-        />
-      )
-    }
-    return (
-      <QueryError
-        title="The patient didn't load"
-        error={patient.error}
-        onRetry={() => void patient.refetch()}
-      />
-    )
-  }
-
-  return children(patient.data)
+  return (
+    <QueryError
+      title="The patient didn't load"
+      error={patient.error}
+      onRetry={() => void patient.refetch()}
+    />
+  )
 }

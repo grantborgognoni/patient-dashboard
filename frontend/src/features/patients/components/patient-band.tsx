@@ -29,7 +29,10 @@ export function PatientBand({ patient, actions }: PatientBandProps) {
         <PatientAvatar patient={patient} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-2xl leading-tight font-bold tracking-tight">{patient.name}</h1>
+            {/* The full name wraps and is never cut off: it is how staff confirm the patient. */}
+            <h1 className="min-w-0 text-2xl leading-tight font-bold tracking-tight wrap-anywhere">
+              {patient.name}
+            </h1>
             <StatusBadge status={patient.status} />
           </div>
           <p className="group tabular mt-0.5 flex items-center gap-1 text-sm whitespace-nowrap">
@@ -82,7 +85,7 @@ function BandCell({ label, detail, className, children }: BandCellProps) {
         {label}
         {detail && <span>, {detail}</span>}
       </dt>
-      <dd className="mt-0.5 text-sm font-semibold">{children}</dd>
+      <dd className="mt-0.5 text-sm font-semibold wrap-anywhere">{children}</dd>
     </div>
   )
 }

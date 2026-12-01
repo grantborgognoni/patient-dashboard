@@ -6,7 +6,10 @@ import { PatientGate } from '@/features/patients/components/patient-gate'
 import { patientQuery } from '@/features/patients/queries'
 
 export const Route = createFileRoute('/patients/$patientId/')({
-  loader: ({ context, params }) => {
+  loader: ({ context, params, preload }) => {
+    // Resting the pointer on a link preloads this page's code. The record is
+    // patient data, so it is read only when someone opens the page.
+    if (preload) return
     void context.queryClient.prefetchQuery(patientQuery(params.patientId))
     void context.queryClient.prefetchQuery(notesQuery(params.patientId))
   },

@@ -110,13 +110,6 @@ export function PatientListToolbar({
           className="pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            // Down moves into the results, the way a search box is expected to.
-            if (event.key === 'ArrowDown') {
-              event.preventDefault()
-              document.querySelector<HTMLElement>('[data-patient-row] a')?.focus()
-            }
-          }}
         />
         {!text && (
           <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 md:inline-flex">/</Kbd>

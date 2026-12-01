@@ -25,5 +25,8 @@ export const STATUS_META: Record<
   },
 }
 
-/** Display order: most urgent first. */
-export const STATUS_ORDER: PatientStatus[] = ['critical', 'active', 'inactive']
+/**
+ * Display order: most urgent first. It is the order of `STATUS_META`, so a new
+ * status can't be left out of the filters or the chart.
+ */
+export const STATUS_ORDER = Object.keys(STATUS_META) as PatientStatus[]

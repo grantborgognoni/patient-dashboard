@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect } from 'react'
 
 import type { PatientSort } from '@/api/schema'
 import { QueryError } from '@/components/query-error'
@@ -18,8 +18,8 @@ import { PatientTable } from './patient-table'
 interface PatientListPageProps {
   /** The list state, read from the URL by the route. */
   search: PatientSearch
-  /** Write changes back to the URL. */
-  onSearchChange: (changes: Partial<PatientSearch>) => void
+  /** Write changes back to the URL. `replace` overwrites the current history entry. */
+  onSearchChange: (changes: Partial<PatientSearch>, options?: { replace?: boolean }) => void
 }
 
 /** Text columns start ascending. For dates, the most recent first is the useful default. */
@@ -37,19 +37,21 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
 
   // A new search, filter or sort starts again from the first page. All keys
   // are written in one update, so the URL never holds a half-applied state.
+  // Stable, because the toolbar's debounce depends on it: a new function on
+  // every render would restart the timer.
   const changeFilters = useCallback(
     (changes: Partial<PatientSearch>) => onSearchChange({ ...changes, page: 1 }),
     [onSearchChange],
   )
 
-  const { sort, order } = search
-  const changeSort = useCallback(
-    (column: PatientSort) => {
-      const nextOrder = column === sort ? (order === 'asc' ? 'desc' : 'asc') : FIRST_ORDER[column]
-      changeFilters({ sort: column, order: nextOrder })
-    },
-    [sort, order, changeFilters],
-  )
+  function changeSort(column: PatientSort) {
+    const reversed = search.order === 'asc' ? 'desc' : 'asc'
+    changeFilters({ sort: column, order: column === search.sort ? reversed : FIRST_ORDER[column] })
+  }
+
+  function clearFilters() {
+    changeFilters({ q: '', status: patientSearchDefaults.status })
+  }
 
   // A page number past the end (an old link, or the last row of a page was
   // deleted) has no rows but is not "no patients". Go to the last real page.
@@ -57,21 +59,11 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
     query.isSuccess && query.data.items.length === 0 && query.data.total > 0 && search.page > 1
   const lastPage = query.data?.pages ?? 1
   useEffect(() => {
-    if (isPastLastPage) onSearchChange({ page: lastPage })
+    // Replace the entry, so Back doesn't return to the page number with no rows.
+    if (isPastLastPage) onSearchChange({ page: lastPage }, { replace: true })
   }, [isPastLastPage, lastPage, onSearchChange])
 
   const isLoading = query.isPending || isPastLastPage
-
-  // Memoized, because a new element on every render would defeat the table's memo.
-  const emptyState = useMemo(
-    () => (
-      <EmptyList
-        isFiltered={isFiltered}
-        onClear={() => changeFilters({ q: '', status: patientSearchDefaults.status })}
-      />
-    ),
-    [isFiltered, changeFilters],
-  )
 
   let summary: string | undefined
   if (query.isSuccess) {
@@ -89,11 +81,7 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
         search={search}
         onSearchChange={changeFilters}
         summary={summary}
-        onClear={
-          isFiltered
-            ? () => changeFilters({ q: '', status: patientSearchDefaults.status })
-            : undefined
-        }
+        onClear={isFiltered ? clearFilters : undefined}
       />
 
       {query.isError ? (
@@ -106,6 +94,7 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
         // Dimmed while the next result loads, so stale rows aren't mistaken for the answer.
         <div
           className={cn('transition-opacity duration-150', query.isPlaceholderData && 'opacity-60')}
+          role={isLoading ? 'status' : undefined}
           aria-busy={isLoading || query.isPlaceholderData}
           aria-label={isLoading ? 'Loading patients' : undefined}
         >
@@ -114,7 +103,7 @@ export function PatientListPage({ search, onSearchChange }: PatientListPageProps
             sort={search.sort}
             order={search.order}
             onSortChange={changeSort}
-            emptyState={emptyState}
+            emptyState={<EmptyList isFiltered={isFiltered} onClear={clearFilters} />}
           />
         </div>
       )}

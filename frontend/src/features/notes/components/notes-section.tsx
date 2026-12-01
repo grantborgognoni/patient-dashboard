@@ -46,6 +46,7 @@ export function NotesSection({ patientId }: { patientId: string }) {
       <div className="mt-6">
         {query.isPending && (
           <div
+            role="status"
             className="delayed-appear flex flex-col gap-4"
             aria-busy="true"
             aria-label="Loading notes"
@@ -123,7 +124,7 @@ function NoteItem({ note, onDelete }: { note: NoteRead; onDelete: () => void }) 
       </div>
       <p
         className={cn(
-          'mt-0.5 max-w-prose leading-relaxed whitespace-pre-wrap',
+          'mt-0.5 max-w-prose leading-relaxed wrap-anywhere whitespace-pre-wrap',
           isLong && !expanded && 'line-clamp-4',
         )}
       >
@@ -156,8 +157,9 @@ function DeleteNoteDialog({ patientId, note, onClose }: DeleteNoteDialogProps) {
   function confirm() {
     if (!note) return
     deleteNote.mutate(note.id, {
-      onSuccess: () => {
-        toast.success('Note deleted')
+      onSuccess: (outcome) => {
+        if (outcome === 'deleted') toast.success('Note deleted')
+        else toast.info('The note was already deleted.')
         onClose()
       },
       onError: (error) => {

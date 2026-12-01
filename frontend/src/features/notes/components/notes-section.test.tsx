@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type { NoteRead } from '@/api/schema'
-import { json, mockApi } from '@/test/api-mock'
+import { apiError, json, mockApi } from '@/test/api-mock'
 import { patient, stats } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
@@ -19,8 +19,15 @@ function note(overrides: Partial<NoteRead> = {}): NoteRead {
   }
 }
 
+interface MockOptions {
+  /** Answer the delete with 404, as when another person deleted the note first. */
+  noteAlreadyDeleted?: boolean
+  /** Reject every new note with this error on its time. */
+  timestampError?: string
+}
+
 /** A tiny in-memory notes API, so add and delete change what the list returns. */
-function mockPatientPage(initial: NoteRead[]) {
+function mockPatientPage(initial: NoteRead[], options: MockOptions = {}) {
   let notes = [...initial]
   let summaries = 0
   const calls = mockApi({
@@ -37,6 +44,11 @@ function mockPatientPage(initial: NoteRead[]) {
       })
     },
     [`POST /patients/${record.id}/notes`]: ({ body }) => {
+      if (options.timestampError) {
+        return apiError(422, 'VALIDATION_ERROR', 'The request has invalid fields.', [
+          { field: 'timestamp', message: options.timestampError },
+        ])
+      }
       const created = note({
         id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         content: (body as { content: string }).content,
@@ -46,7 +58,9 @@ function mockPatientPage(initial: NoteRead[]) {
     },
     [`DELETE /patients/${record.id}/notes/${note().id}`]: () => {
       notes = notes.filter((item) => item.id !== note().id)
-      return new Response(null, { status: 204 })
+      return options.noteAlreadyDeleted
+        ? apiError(404, 'NOTE_NOT_FOUND', 'Note not found.')
+        : new Response(null, { status: 204 })
     },
   })
   return calls
@@ -111,5 +125,51 @@ describe('clinical notes', () => {
 
     expect(await (await notesSection()).findByText(/No notes yet/)).toBeInTheDocument()
     expect(await screen.findByText('Note deleted')).toBeInTheDocument()
+  })
+
+  it('closes the dialog and refreshes when someone else already deleted the note', async () => {
+    mockPatientPage([note()], { noteAlreadyDeleted: true })
+    const { user } = renderApp(`/patients/${record.id}`)
+    await (await notesSection()).findByText('BP 128/80 today. Continue lisinopril.')
+
+    await user.click(screen.getByRole('button', { name: /^Delete the note from/ }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete note' }),
+    )
+
+    expect(await screen.findByText('The note was already deleted.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(await (await notesSection()).findByText(/No notes yet/)).toBeInTheDocument()
+  })
+
+  it('shows a server error about the time beside the time field, and keeps the text', async () => {
+    mockPatientPage([], { timestampError: 'The note time must be 1900 or later.' })
+    const { user } = renderApp(`/patients/${record.id}`)
+    await (await notesSection()).findByText(/No notes yet/)
+
+    await user.type(screen.getByLabelText('New note'), 'Phone follow-up.')
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
+
+    const time = screen.getByLabelText('Date and time')
+    await waitFor(() =>
+      expect(time).toHaveAccessibleDescription('The note time must be 1900 or later.'),
+    )
+    expect(time).toBeInvalid()
+    expect(screen.getByLabelText('New note')).toHaveValue('Phone follow-up.')
+  })
+
+  it('refuses a note time before 1900 without sending it', async () => {
+    const calls = mockPatientPage([])
+    const { user } = renderApp(`/patients/${record.id}`)
+    await (await notesSection()).findByText(/No notes yet/)
+    const time = screen.getByLabelText('Date and time')
+    expect(time).toHaveAttribute('min', '1900-01-01T00:00')
+
+    await user.type(screen.getByLabelText('New note'), 'Old chart entry.')
+    fireEvent.change(time, { target: { value: '1850-06-01T10:00' } })
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
+
+    expect(await screen.findByText('The note time must be 1900 or later.')).toBeInTheDocument()
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
   })
 })

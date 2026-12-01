@@ -24,6 +24,7 @@ export function SummarySection({ patientId }: { patientId: string }) {
 
       {query.isPending && (
         <div
+          role="status"
           className="delayed-appear mt-3 flex flex-col gap-2"
           aria-busy="true"
           aria-label="Loading summary"
@@ -46,7 +47,7 @@ export function SummarySection({ patientId }: { patientId: string }) {
 
       {query.isSuccess && (
         <div className="mt-3 flex max-w-prose flex-col gap-3">
-          <p className="leading-relaxed">{query.data.narrative}</p>
+          <p className="leading-relaxed wrap-anywhere">{query.data.narrative}</p>
           <p className="text-xs text-muted-foreground">
             {query.data.narrative_source === 'llm'
               ? 'Written by an AI model from the notes below. Check it against the notes before you rely on it.'

@@ -1,17 +1,17 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { Toaster } from '@/components/ui/sonner'
 import { createQueryClient } from '@/lib/query-client'
-import { routeTree } from '@/routeTree.gen'
+import { createAppRouter } from '@/router'
 
 /**
  * Render the real app at a path, with an in-memory URL.
  *
- * Tests go through the real route tree, so they cover the URL parsing, the
- * data loading and the page together, the way a person meets them.
+ * Tests go through the production router, so they cover the URL parsing, the
+ * preloading, the data loading and the page together, the way a person meets them.
  */
 export function renderApp(path: string) {
   // The production client, so caching and retry rules are the ones users get.
@@ -21,11 +21,7 @@ export function renderApp(path: string) {
     ...queryClient.getDefaultOptions(),
     queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
   })
-  const router = createRouter({
-    routeTree,
-    context: { queryClient },
-    history: createMemoryHistory({ initialEntries: [path] }),
-  })
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }))
 
   const view = render(
     <QueryClientProvider client={queryClient}>
@@ -33,5 +29,5 @@ export function renderApp(path: string) {
       <Toaster />
     </QueryClientProvider>,
   )
-  return { ...view, router, user: userEvent.setup() }
+  return { ...view, router, queryClient, user: userEvent.setup() }
 }

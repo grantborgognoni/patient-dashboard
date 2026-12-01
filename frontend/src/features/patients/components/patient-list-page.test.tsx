@@ -210,6 +210,26 @@ describe('patient list', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ page: 3 }))
     expect(await (await table()).findByRole('link', { name: 'Maria Alvarez' })).toBeInTheDocument()
     expect(screen.queryAllByText('No patients yet')).toHaveLength(0)
+    // The bad page number is replaced, not kept, so Back can't return to it.
+    expect(router.history.length).toBe(1)
+  })
+
+  it('does not fetch a patient record when the pointer rests on a row', async () => {
+    const calls = mockApi({
+      'GET /patients': () => json(page([maria])),
+      'GET /patients/stats': () => json(stats),
+    })
+    const { user } = renderApp('/patients')
+    const link = await (await table()).findByRole('link', { name: 'Maria Alvarez' })
+
+    await user.hover(link)
+    // Longer than the router's preload delay.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    const recordReads = calls.filter((call) =>
+      call.url.pathname.startsWith(`/api/patients/${maria.id}`),
+    )
+    expect(recordReads).toEqual([])
   })
 
   it('focuses the search box when the person presses "/"', async () => {

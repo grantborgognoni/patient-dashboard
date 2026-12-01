@@ -54,7 +54,8 @@ export function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {/* One column that can shrink, so a long name is cut off and never widens the page. */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <PatientPanel
           title="Needs attention"
           emptyMessage="No patients have critical status."
@@ -125,6 +126,7 @@ function PatientPanel({
       <div className="mt-2">
         {query.isPending && (
           <div
+            role="status"
             className="delayed-appear flex flex-col gap-3"
             aria-busy="true"
             aria-label={`Loading ${title}`}
@@ -161,7 +163,8 @@ function PatientPanel({
                       <Link
                         to="/patients/$patientId"
                         params={{ patientId: patient.id }}
-                        className="text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring/80"
+                        title={patient.name}
+                        className="block truncate text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring/80"
                       >
                         {patient.name}
                       </Link>

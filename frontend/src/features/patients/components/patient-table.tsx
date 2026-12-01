@@ -1,7 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon, CaretUpDownIcon } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { memo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import type { PatientListItem, PatientSort, SortOrder } from '@/api/schema'
 import { PatientAvatar } from '@/features/patients/components/patient-avatar'
@@ -82,10 +82,9 @@ function SortableHead({
  *
  * The header and the column widths are fixed, so loading, empty and loaded
  * states share one frame and nothing shifts when the rows arrive or a filter
- * changes. Memoized because the toolbar above re-renders on every keystroke,
- * and these rows only change when the server returns a new page.
+ * changes.
  */
-export const PatientTable = memo(function PatientTable({
+export function PatientTable({
   patients,
   sort,
   order,
@@ -160,7 +159,7 @@ export const PatientTable = memo(function PatientTable({
             )}
 
             {patients?.map((patient) => (
-              <TableRow key={patient.id} data-patient-row className="relative h-12">
+              <TableRow key={patient.id} className="relative h-12">
                 <TableCell className="pl-5">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <PatientAvatar patient={patient} />
@@ -239,4 +238,4 @@ export const PatientTable = memo(function PatientTable({
       </div>
     </>
   )
-})
+}

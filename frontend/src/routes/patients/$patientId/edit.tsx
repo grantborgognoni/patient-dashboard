@@ -5,7 +5,9 @@ import { PatientGate } from '@/features/patients/components/patient-gate'
 import { patientQuery } from '@/features/patients/queries'
 
 export const Route = createFileRoute('/patients/$patientId/edit')({
-  loader: ({ context, params }) => {
+  loader: ({ context, params, preload }) => {
+    // As on the patient page: a hover never reads a record.
+    if (preload) return
     void context.queryClient.prefetchQuery(patientQuery(params.patientId))
   },
   component: EditPatientRoute,
