@@ -17,7 +17,7 @@ Build a modern, scalable React (TypeScript) healthcare dashboard with a FastAPI 
 **Time Estimate:** We recommend spending no more than 2-4 hours on this exercise. Complete as many core tasks and stretch goals as possible within that timeframe.
 
 - [x] No more than 2-4 hours.
-  - About two hours of build time in one sitting, with Claude Code writing most of the code. [README, "How this was built"](../README.md#how-this-was-built) says how.
+  - About three hours in one sitting, reviews and fixes included, with Claude Code writing most of the code. [README, "How this was built"](../README.md#how-this-was-built) says how.
 
 **Submission Requirements**:
 
@@ -40,9 +40,9 @@ We'll assess your submission based on:
 - Documentation and ease of local setup
   - [README.md](../README.md), this file, and [decisions.md](decisions.md).
 - Correctness and completeness of each part
-  - This checklist. 104 backend tests and 48 frontend tests.
+  - This checklist. 124 backend tests and 53 frontend tests.
 - Capability of understanding and applying requirements
-  - This checklist, including the lines it skips.
+  - This checklist, including the lines it skips, and [README, "Gaps in the brief"](../README.md#gaps-in-the-brief).
 
 ## **Part 1: Project Foundation & Architecture**
 
@@ -91,7 +91,7 @@ Build the main dashboard with basic navigation and a patient list loading data f
     - All five: `backend/app/patients/router.py`, `repository.py`. Tested in `backend/tests/test_patients.py`
 - [x] **Create a responsive layout** with:
   - [x] Header with navigation
-    - A breadcrumb trail that links up to the dashboard, the patient search, and **Add patient**. `frontend/src/shell/`
+    - A breadcrumb trail that links up to the dashboard, and **Add patient**. `frontend/src/shell/`
   - [x] Sidebar
     - The sections, and saved views of the list by status. A drawer below the `lg` breakpoint.
   - [x] Main content area
@@ -114,13 +114,13 @@ Build the main dashboard with basic navigation and a patient list loading data f
 **Requirements:**
 
 - [x] List should handle 100+ patients efficiently
-  - Server pagination, an indexed search column and a memoized table. The page never holds more than 20 rows.
+  - Server pagination and an indexed search column. The page never holds more than 20 rows.
 - [x] Search should be non-blocking
   - Typing is local and instant. The request is debounced and cancels the one before it, and the previous rows stay on screen. `queries.ts`, `patient-list-toolbar.tsx`
 - [x] The application should be responsive for lower resolution screens
   - Cards below `md`, a drawer below `lg`, and the patient page reorders on a phone.
 - [x] Implement proper input validation and error handling with appropriate HTTP status codes
-  - `backend/app/core/errors.py`, `backend/app/patients/schemas.py`. `201`, `204`, `404`, `405`, `422` and `500` are each tested.
+  - `backend/app/core/errors.py`, `backend/app/patients/schemas.py`. `201`, `204`, `404`, `405`, `422`, `500` and `503` are each tested.
 
 ## **Part 3: Patient Notes**
 
@@ -130,7 +130,7 @@ Add the ability to attach clinical notes to patients.
 
 - [x] **Create endpoints for patient notes**:
   - [x] `POST /patients/{id}/notes` — Add a note (accepts timestamp and text content)
-    - The fields are `timestamp` and `content`. `text` is accepted as another name for `content`.
+    - The fields are `timestamp` and `content`. `text` is accepted as another name for `content`. `timestamp` is optional.
   - [x] `GET /patients/{id}/notes` — List all notes for a patient
   - [x] `DELETE /patients/{id}/notes/{note_id}` — Delete a note
     - All three: `backend/app/notes/`. Tested in `backend/tests/test_notes.py`
@@ -152,7 +152,7 @@ Add the ability to attach clinical notes to patients.
   - [x] Delete functionality
     - `frontend/src/features/notes/components/`
 - [x] **Add a summary view** that displays the generated patient summary.
-  - `frontend/src/features/summary/components/summary-section.tsx`
+  - `frontend/src/features/summary/components/summary-section.tsx`. It shows the narrative. The identifiers and clinical facts are in the band directly above it, so the card doesn't repeat them.
 
 ## **Part 4: State & Form Management**
 
@@ -195,17 +195,17 @@ Package everything for easy local development.
 
 Choose 1-2 individual features from the list below that best demonstrate your expertise and/or interests:
 
-- The two chosen are **Unit tests for API endpoints** and **Implement request logging middleware**.
-- This submission includes more than two. The brief also says to complete as many stretch goals as possible within the timeframe, and it stayed inside that. The notes below say which were needed by a core task and which came with the design.
+- The two chosen are **Implement request logging middleware** and **Unit tests for API endpoints**. [README, "Scope"](../README.md#scope) says why those two.
+- Eight more boxes are ticked, which is more than the brief asked for. Each one below is marked as needed by a core task, as configuration, or as an extra.
 
 ### **Performance Optimization**
 
 - [ ] Implement virtualization for large patient lists
   - Skipped. Server pagination never puts more than 20 rows on the page.
 - [x] Add code splitting and lazy loading
-  - Came with the router plugin: one chunk per route. `frontend/vite.config.ts`
-- [x] Optimize re-renders with memoization
-  - `PatientTable` is memoized, with stable callbacks from the list page.
+  - Configuration: the router plugin makes one chunk per route. `frontend/vite.config.ts`
+- [ ] Optimize re-renders with memoization
+  - Skipped. A memoized table was measured and made no difference at 20 rows, so it was removed.
 
 ### **Advanced Backend**
 
@@ -219,24 +219,24 @@ Choose 1-2 individual features from the list below that best demonstrate your ex
 ### **Advanced UI/UX**
 
 - [x] Dark/light theme switching
-  - Came with the token setup.
-- [x] Advanced search with filters
-  - Status filters on the list.
+  - An extra. `frontend/src/shell/theme-toggle.tsx`
+- [ ] Advanced search with filters
+  - Not claimed. The status filter on the list is Part 2's filter, not advanced search.
 - [x] Data visualization (patient status chart)
-  - `frontend/src/features/dashboard/components/status-chart.tsx`
+  - An extra. `frontend/src/features/dashboard/components/status-chart.tsx`
 
 ### **Testing & Quality**
 
 - [x] Unit tests for API endpoints
   - **Chosen.** `backend/tests/`, run against Postgres.
 - [x] Component tests for critical UI
-  - Needed to prove Part 4's error handling. `frontend/src/**/*.test.tsx`
+  - An extra. `frontend/src/**/*.test.tsx`
 - [ ] E2E tests for main user journeys
   - Skipped. CI smoke-tests the Docker stack. A browser journey is the next test to add.
 
 ### **Developer Experience**
 
 - [x] Set up CI/CD pipeline configuration
-  - `.github/workflows/ci.yml`
+  - An extra. `.github/workflows/ci.yml`
 - [x] Hot reloading in Docker for both frontend and backend
-  - `docker-compose.dev.yml`, or `make dev`
+  - An extra. `docker-compose.dev.yml`, or `make dev`
