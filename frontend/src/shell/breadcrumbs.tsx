@@ -56,8 +56,8 @@ export function Breadcrumbs() {
         ]
       : [dashboard, patients, { label: name }]
   } else {
-    // An unknown address. The page itself says so, and there is nothing above it but home.
-    crumbs = [dashboard]
+    // An unknown address. The trail names it the way the page does, with home above it.
+    crumbs = [dashboard, { label: 'Page not found' }]
   }
 
   return (
@@ -66,7 +66,9 @@ export function Breadcrumbs() {
         {crumbs.map((crumb, index) => (
           <Fragment key={crumb.label}>
             {index > 0 && <BreadcrumbSeparator className="max-sm:hidden" />}
-            <BreadcrumbItem className={index < crumbs.length - 1 ? 'max-sm:hidden' : 'min-w-0'}>
+            <BreadcrumbItem
+              className={index < crumbs.length - 1 ? 'min-w-0 max-sm:hidden' : 'min-w-0'}
+            >
               {crumb.link ? (
                 <BreadcrumbLink render={crumb.link} className="truncate">
                   {crumb.label}

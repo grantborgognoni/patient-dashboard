@@ -23,13 +23,15 @@ describe('breadcrumbs', () => {
     expect(trail.getByRole('link', { name: 'Patients' })).toHaveAttribute('href', '/patients')
   })
 
-  it('offers the way home from an unknown address', async () => {
+  it('names an unknown address as not found and offers the way home', async () => {
     mockApi({ 'GET /patients/stats': () => json(stats) })
 
     renderApp('/nope')
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
     const trail = within(screen.getByRole('navigation', { name: 'breadcrumb' }))
+    // The current page is the unknown one, not the dashboard.
+    expect(trail.getByText('Page not found')).toHaveAttribute('aria-current', 'page')
     expect(trail.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/')
   })
 

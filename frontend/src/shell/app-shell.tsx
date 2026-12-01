@@ -7,7 +7,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { buttonLinkClass } from '@/lib/button-link'
 
 import { Breadcrumbs } from './breadcrumbs'
-import { CommandPalette } from './command-palette'
 import { SidebarNav } from './sidebar-nav'
 import { ThemeToggle } from './theme-toggle'
 
@@ -86,7 +85,6 @@ export function AppShell() {
           <Breadcrumbs />
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <CommandPalette />
             <ThemeToggle />
             {!onFormPage && (
               <Link to="/patients/new" className={buttonLinkClass()}>
