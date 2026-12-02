@@ -100,7 +100,7 @@ These are the main technical choices in this project, each with its reason and t
 | Decision | Reason |
 |---|---|
 | The patient page opens with an identity band: name, record number, status, age, birth date, blood type, and allergies in the alert color. | It works like a hospital wristband. Allergies stay in view above every section. |
-| The dashboard leads with critical patients, longest-unseen first, not with totals. | Staff open the app to learn who needs attention. Among critical patients, the one seen least recently comes first. |
+| The dashboard leads with critical patients, longest-unseen first, not with totals. | Staff open the app to learn who needs attention, and the critical patient nobody has seen in the longest time is the likeliest to need a call. |
 | Status is always a word, never a color alone. Only the Critical badge is filled. | It reads without color vision. In a list where most patients are Active, filled Active badges would outweigh the few that need attention. |
 | The patient page shows only the summary's narrative, not its overview sentence. | The overview repeats the identity band directly above it. The API still returns both. |
 | The typeface is Atkinson Hyperlegible. | It is drawn so that `0` and `O`, and `1` and `l`, differ. Staff read record numbers and dates all day. |
