@@ -10,7 +10,7 @@ import { Breadcrumbs } from './breadcrumbs'
 import { SidebarNav } from './sidebar-nav'
 import { ThemeToggle } from './theme-toggle'
 
-/** The mark: four tiles arranged as a cross. The tiles are a dashboard, and their shape is the medical cross. */
+/** The logo: four tiles arranged as a cross. */
 function Logo() {
   return (
     <svg

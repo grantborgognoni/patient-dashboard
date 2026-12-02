@@ -1,6 +1,6 @@
 # Patient Dashboard: rules for coding agents
 
-This file is for an AI coding agent working in this repo. A person can read it too. The README says what the project is. `docs/decisions.md` says why each choice was made: read it before you change the architecture. `docs/requirements.md` is the brief as a checklist: keep it true.
+This file is for an AI coding agent working in this repo. The README says what the project is. `docs/decisions.md` says why each choice was made: read it before you change the architecture. `docs/requirements.md` is the brief as a checklist: keep it true.
 
 ## Commands
 

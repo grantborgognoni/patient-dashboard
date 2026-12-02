@@ -4,9 +4,9 @@ This is the take-home brief, reproduced word for word and turned into a checklis
 
 # Full Stack: Take Home
 
-# **Healthcare Dashboard**
+# Healthcare Dashboard
 
-## **Overview**
+## Overview
 
 Build a modern, scalable React (TypeScript) healthcare dashboard with a FastAPI backend and PostgreSQL database. This assessment evaluates your architectural decisions, technical choices, and ability to create maintainable and performant full-stack applications.
 
@@ -27,7 +27,7 @@ Build a modern, scalable React (TypeScript) healthcare dashboard with a FastAPI 
 - [x] A functioning `docker-compose.yml` that can be used to launch the service easily.
   - `docker-compose.yml`. CI builds it, starts it and smoke-tests it.
 
-## **Evaluation Criteria**
+## Evaluation Criteria
 
 We'll assess your submission based on:
 
@@ -44,7 +44,7 @@ We'll assess your submission based on:
 - Capability of understanding and applying requirements
   - This checklist, including the lines it skips, and [README, "Gaps in the brief"](../README.md#gaps-in-the-brief).
 
-## **Part 1: Project Foundation & Architecture**
+## Part 1: Project Foundation & Architecture
 
 Create a new React application and FastAPI backend from scratch, establishing your architectural foundation.
 
@@ -76,7 +76,7 @@ Create a new React application and FastAPI backend from scratch, establishing yo
 - [x] **Seed the database** with realistic sample data (15-20 patients minimum) on startup.
   - 150 synthetic patients with visit histories, so you can see Part 2's "100+ patients" requirement working. `backend/app/seed/`, run by `backend/scripts/start.sh`. Set `SEED_PATIENT_COUNT` to change it.
 
-## **Part 2: Core Dashboard Implementation**
+## Part 2: Core Dashboard Implementation
 
 Build the main dashboard with basic navigation and a patient list loading data from the backend.
 
@@ -122,7 +122,7 @@ Build the main dashboard with basic navigation and a patient list loading data f
 - [x] Implement proper input validation and error handling with appropriate HTTP status codes
   - `backend/app/core/errors.py`, `backend/app/patients/schemas.py`. `201`, `204`, `404`, `405`, `422`, `500` and `503` are each tested.
 
-## **Part 3: Patient Notes**
+## Part 3: Patient Notes
 
 Add the ability to attach clinical notes to patients.
 
@@ -154,7 +154,7 @@ Add the ability to attach clinical notes to patients.
 - [x] **Add a summary view** that displays the generated patient summary.
   - `frontend/src/features/summary/components/summary-section.tsx`. It shows the narrative. The identifiers and clinical facts are in the band directly above it, so the card doesn't repeat them.
 
-## **Part 4: State & Form Management**
+## Part 4: State & Form Management
 
 Add patient creation/editing with form handling.
 
@@ -175,7 +175,7 @@ Add patient creation/editing with form handling.
   - [x] Validation errors
     - Both kinds of failure are tested in `frontend/src/features/patients/components/patient-form.test.tsx`
 
-## **Part 5: Containerization**
+## Part 5: Containerization
 
 Package everything for easy local development.
 
@@ -191,14 +191,14 @@ Package everything for easy local development.
   - [x] Frontend
 - [x] Include `.env.example` with required environment variables.
 
-## **Stretch Goals (Choose Based on Time & Strengths)**
+## Stretch Goals (Choose Based on Time & Strengths)
 
 Choose 1-2 individual features from the list below that best demonstrate your expertise and/or interests:
 
 - *Note:* The two I chose are **Implement request logging middleware** and **Unit tests for API endpoints**. [README, "Scope"](../README.md#scope) says why those two.
-- *Note:* I ticked eight more boxes, which is more than the brief asked for. Each one below is marked as needed by a core task, as configuration, or as an extra.
+- *Note:* Eight more boxes are ticked. Each is marked below as needed by a core task, configuration, or an extra.
 
-### **Performance Optimization**
+### Performance Optimization
 
 - [ ] Implement virtualization for large patient lists
   - Skipped. Server pagination never puts more than 20 rows on the page.
@@ -207,7 +207,7 @@ Choose 1-2 individual features from the list below that best demonstrate your ex
 - [ ] Optimize re-renders with memoization
   - Skipped. A memoized table was measured and made no difference at 20 rows, so it was removed.
 
-### **Advanced Backend**
+### Advanced Backend
 
 - [x] Add sorting/filtering query parameters to list endpoint
   - Needed by a core task: Part 2's list.
@@ -216,7 +216,7 @@ Choose 1-2 individual features from the list below that best demonstrate your ex
 - [x] Add database migrations with Alembic
   - Needed by a core task: Part 1's recreatable schema.
 
-### **Advanced UI/UX**
+### Advanced UI/UX
 
 - [x] Dark/light theme switching
   - An extra. `frontend/src/shell/theme-toggle.tsx`
@@ -225,7 +225,7 @@ Choose 1-2 individual features from the list below that best demonstrate your ex
 - [x] Data visualization (patient status chart)
   - An extra. `frontend/src/features/dashboard/components/status-chart.tsx`
 
-### **Testing & Quality**
+### Testing & Quality
 
 - [x] Unit tests for API endpoints
   - **Chosen.** `backend/tests/`, run against Postgres.
@@ -234,7 +234,7 @@ Choose 1-2 individual features from the list below that best demonstrate your ex
 - [ ] E2E tests for main user journeys
   - Skipped. CI smoke-tests the Docker stack. A browser journey is the next test to add.
 
-### **Developer Experience**
+### Developer Experience
 
 - [x] Set up CI/CD pipeline configuration
   - An extra. `.github/workflows/ci.yml`

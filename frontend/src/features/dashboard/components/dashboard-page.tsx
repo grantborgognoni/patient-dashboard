@@ -29,11 +29,7 @@ const RECENT_VIEW: PatientSearch = {
 }
 const PREVIEW_ROWS = 6
 
-/**
- * The home page answers the question staff open the app with: who needs
- * attention first? Critical patients lead, longest unseen at the top, and the
- * totals come second.
- */
+/** Critical patients first, longest unseen at the top, then the totals. */
 export function DashboardPage() {
   const stats = useQuery(patientStatsQuery())
   const critical = useQuery(patientListQuery(CRITICAL_VIEW))
