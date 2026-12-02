@@ -44,7 +44,7 @@ I skipped list virtualization and memoization, because a page never holds more t
 
 ## How this was built
 
-I built this in about three hours in one sitting. I chose the stack and libraries, the repo structure, the data model, the API design and the scope. Claude Code wrote most of the code, following the rules in [CLAUDE.md](CLAUDE.md). Before I submitted it, reviewer agents checked the result against the brief.
+I built this in about three hours. I chose the stack and libraries, the repo structure, the data model, the API design, the UI design and the scope. Claude Code wrote most of the code, following the rules in [CLAUDE.md](CLAUDE.md). Before I submitted it, reviewer agents checked the result against the brief.
 
 I committed in batches at the end, so the commits group the work by topic, not by time.
 

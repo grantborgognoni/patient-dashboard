@@ -17,7 +17,7 @@ Build a modern, scalable React (TypeScript) healthcare dashboard with a FastAPI 
 **Time Estimate:** We recommend spending no more than 2-4 hours on this exercise. Complete as many core tasks and stretch goals as possible within that timeframe.
 
 - [x] No more than 2-4 hours.
-  - About three hours in one sitting, reviews and fixes included, with Claude Code writing most of the code. [README, "How this was built"](../README.md#how-this-was-built) gives the full account.
+  - About three hours, with Claude Code writing most of the code. See [README, "How this was built"](../README.md#how-this-was-built).
 
 **Submission Requirements**:
 
