@@ -1,6 +1,6 @@
 ---
 name: defect-hunter
-description: Reviews a diff or the codebase for real defects. Wrong behavior on real inputs, patient data in logs or prompts, and violations of CLAUDE.md. Read-only. Use from the review skill.
+description: Reviews a diff or the codebase for defects. Wrong behavior on real inputs, patient data in logs or prompts, and violations of CLAUDE.md. Edits no files. Use from the review skill.
 tools: Read, Grep, Glob, Bash
 ---
 

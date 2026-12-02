@@ -44,7 +44,7 @@ I skipped list virtualization and memoization, because a page never holds more t
 
 ## How this was built
 
-I built this in about three hours. I chose the stack and libraries, the repo structure, the data model, the API design, the UI design and the scope. Claude Code wrote most of the code, following the rules in [CLAUDE.md](CLAUDE.md). Before I submitted it, reviewer agents checked the result against the brief.
+I built this in about three hours. I chose the stack and libraries, the repo structure, the data model, the API design, the UI design and the scope. Claude Code wrote most of the code, following the rules in [CLAUDE.md](CLAUDE.md). Before I submitted it, three reviewer agents in [.claude/agents/](.claude/agents/) checked the build against the brief, the running API and the interface, and I fixed only what reproduced. They found a note draft that could be saved to the next patient, a write that raced a delete and returned a `500`, and a model error that escaped the template fallback ([8d0ee90](https://github.com/grantborgognoni/patient-dashboard/commit/8d0ee902d8cd6d59f64390a2ececed041407b4ed), [e35f892](https://github.com/grantborgognoni/patient-dashboard/commit/e35f89291e9270265e1b90f4c0d5423b58b73642)). Three reviewers named the command palette as the clearest excess against the brief, so I removed it: 892 lines and 25 packages ([7a977aa](https://github.com/grantborgognoni/patient-dashboard/commit/7a977aae44bcf518a2de9bedc23f0b63380ac486)).
 
 I committed in batches at the end, so the commits group the work by topic, not by time.
 

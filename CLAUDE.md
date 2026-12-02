@@ -1,6 +1,6 @@
 # Patient Dashboard: rules for coding agents
 
-This file is for an AI coding agent working in this repo. The README says what the project is. `docs/decisions.md` says why each choice was made: read it before you change the architecture. `docs/requirements.md` is the brief as a checklist: keep it true.
+This file is for an AI coding agent working in this repo. The README says what the project is. `docs/decisions.md` says why each choice was made: read it before you change the architecture. `docs/requirements.md` is the brief as a checklist: keep it true, and update both docs in the commit that changes a decision or a requirement.
 
 ## Commands
 
@@ -29,14 +29,11 @@ Run `make check` before you say a change is done. Report the output if it fails.
 - `frontend/src/api`, `components`, `hooks` and `lib` are shared. They import nothing from `features`, `shell` or `routes`. A feature imports nothing from `shell` or `routes`. The linter enforces both.
 - `frontend/src/components/ui/` is shadcn/ui code. Add a component with the shadcn CLI. Edit one only to change a design token, such as a control height.
 
+Already built: `PatientDep` (load a patient or 404), `Page[T]`, `parse_id`, `PatientGate`, `QueryError`.
+
 ## Workflows
 
-Use the skill that matches the work:
-
-| Work | Skill |
-|---|---|
-| Any feature, fix or refactor | `develop` |
-| A finished change, before it is committed | `review` |
+Before a commit, run the `review` skill.
 
 ## Rules
 
@@ -50,7 +47,7 @@ Each rule has its reason. If a rule blocks a good change, say so. Don't work aro
 
 ### Backend
 
-4. A feature's SQL lives in its `repository.py`. A router calls the repository and holds no SQL.
+4. A feature's SQL lives in its `repository.py`. A router holds no SQL. Add a `service.py` only when a feature has logic beyond a query, as `summary` does.
 5. Every schema change is an Alembic migration, written by hand, with a `downgrade`.
 6. A request schema extends `RequestModel`. The `PUT` schema has no defaults, so an omitted field is rejected and never erased.
 7. Never log a request body, a response body or a query string. They carry patient data. Log IDs, routes and durations.
@@ -58,21 +55,21 @@ Each rule has its reason. If a rule blocks a good change, say so. Don't work aro
 9. A write flushes, reloads the row, then commits. The flush locks the row, so a concurrent delete can't land between the write and the reload. A write that loses that race raises `NotFoundError`.
 10. Never add a field that identifies a person to `NarrativeContext`. It lists everything the language model can receive, and `test_the_model_receives_no_identifier_fields` checks the prompt against the fixture's identifiers.
 11. A change to the summary prompt, the model or `NarrativeContext` reruns the eval. `make eval-template` is free. `make eval` calls the model and costs about $0.50, so ask first. Compare the result with `backend/evals/BASELINE.md`, add a case that would fail without the change, and update the baseline in the same commit.
-12. A router calls a repository. Add a `service.py` only when a feature has logic beyond a query, as `summary` does.
 
 ### Frontend
 
-13. Call the backend only through `api` and `unwrap` in `src/api/client.ts`. The linter bans a bare `fetch` elsewhere.
-14. Render three separate states for every query: pending, error and empty. Never write `data ?? []`.
-15. A mutation invalidates every query its change affects, and no more. Keys are in `patientKeys`.
-16. Colors come from the tokens in `src/index.css` (`bg-primary`, `text-critical`). No raw palette classes such as `bg-red-500`.
-17. Buttons and inputs come from `components/ui`. A select is an `OptionSelect`. A link styled as a button uses `buttonLinkClass`. Every control has a visible focus state and an accessible name.
-18. Dates of birth are calendar dates. Format them with `formatDate`, which doesn't shift them across time zones.
+12. Call the backend only through `api` and `unwrap` in `src/api/client.ts`. The linter bans a bare `fetch` elsewhere.
+13. Render three separate states for every query: pending, error and empty. Never write `data ?? []`.
+14. A mutation invalidates every query its change affects, and no more. Keys are in `patientKeys`.
+15. Colors come from the tokens in `src/index.css` (`bg-primary`, `text-critical`). No raw palette classes such as `bg-red-500`.
+16. Buttons and inputs come from `components/ui`. A select is an `OptionSelect`. A link styled as a button uses `buttonLinkClass`. Every control has a visible focus state and an accessible name.
+17. Dates of birth are calendar dates. Format them with `formatDate`, which doesn't shift them across time zones.
 
 ### Tests
 
-19. A backend change needs a test that calls the endpoint and checks the status, the body and the error envelope.
-20. A frontend change to a page needs a test through `renderApp`, with the network stubbed by `mockApi`.
+18. A backend change needs a test that calls the endpoint and checks the status, the body and the error envelope.
+19. A frontend change to a page needs a test through `renderApp`, with the network stubbed by `mockApi`.
+20. For a bug, the failing test is the reproduction. Write it first, and keep it after the fix.
 
 ## Traps
 
@@ -80,7 +77,7 @@ These are specific to this codebase. Each one has cost time already or will.
 
 - **A new migration needs a backend restart under `make dev`.** `start.sh` runs Alembic only when the container starts.
 - **Name a constraint in a migration with `op.f("ck_patients_...")`.** Without `op.f`, the naming convention adds the prefix a second time. `test_migration.py` catches it.
-- **A status or blood type lives in four places:** the `StrEnum`, the migration's `CHECK` list, `_STATUS_RANK` in the repository, and `STATUS_WEIGHTS` in the seed. Pydantic accepts a value the `CHECK` rejects, and the client gets a `500`.
+- **A status lives in four places, and a blood type in three.** Both live in the `StrEnum` and the migration's `CHECK` list. A status also lives in `_STATUS_RANK` in the repository and `STATUS_WEIGHTS` in `backend/app/seed/__main__.py`. A blood type also lives in `BLOOD_TYPE_WEIGHTS` in `backend/app/seed/data.py`. Pydantic accepts a value the `CHECK` rejects, and the client gets a `500`.
 - **`search_text` is a generated column declared in both the model and a migration.** It is `NOT NULL`, so wrap any nullable input in `coalesce`, or every insert fails.
 - **The tests drop and recreate the database named by `TEST_DATABASE_URL`.** Never point it at a database you want to keep.
 - **`patientKeys.summary(id)` nests under `patientKeys.detail(id)`.** Invalidating the detail key refetches the summary, which can be a model call.
