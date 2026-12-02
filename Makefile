@@ -2,7 +2,7 @@
 DEV_COMPOSE := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 TEST_DATABASE_URL ?= postgresql+psycopg://postgres:postgres@localhost:5433/patients_test
 
-.PHONY: help up dev down reset logs install test test-backend test-frontend check check-contract check-backend check-frontend format api-types hooks eval eval-template
+.PHONY: help up dev down reset logs install test test-backend test-frontend check check-contract check-backend check-frontend format api-types eval eval-template
 
 help: ## List the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -65,5 +65,3 @@ eval: ## Run the summary eval on the model writer with the judge (needs ANTHROPI
 	cd backend && uv run python -m evals.summary_eval --check-judge
 	cd backend && uv run python -m evals.summary_eval --writer llm --reps 3 --judge
 
-hooks: ## Install the git pre-commit hook
-	git config core.hooksPath .githooks

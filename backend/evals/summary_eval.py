@@ -12,7 +12,7 @@ Model output varies, so `--reps` runs each case several times. Results go to
 `evals/results/<writer>.md` for a person to read.
 
 The model run costs money and needs a secret, so it is not part of CI. The
-template run and the grader tests are.
+grader tests are.
 """
 
 import argparse

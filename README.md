@@ -118,7 +118,7 @@ Every error has one shape, and clients branch on `code`. The `request_id` is als
 
 The narrative is the one output a language model writes, so it has an eval. The model (`claude-opus-5-5`) passed 48 of 48 runs. The template passed 13 of 16 cases. Building the eval found two template bugs: a sentence split at "Mr." and a latest note cut to its first sentence. The full results are in [BASELINE.md](backend/evals/BASELINE.md).
 
-The eval has 16 synthetic charts, four code checks and a judge model. The eval checks the judge first, on five summaries with known answers. The [charts](backend/evals/summary_cases.md) include a prompt injection and a name typed into a note.
+The eval has 16 synthetic charts, four code checks and a judge model. The eval checks the judge first, on five summaries with known answers. The [charts](backend/evals/summary_cases.json) include a prompt injection and a name typed into a note.
 
 `make eval-template` is free, and `make eval` reads the key from `.env` and costs about $0.50.
 

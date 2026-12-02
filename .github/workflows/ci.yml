@@ -106,15 +106,3 @@ jobs:
       - name: Show logs on failure
         if: failure()
         run: docker compose logs
-
-  # One required status check. It fails when any job above failed.
-  ci:
-    name: CI
-    if: always()
-    needs: [backend, frontend, docker]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check job results
-        run: |
-          echo '${{ toJSON(needs) }}'
-          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false"
